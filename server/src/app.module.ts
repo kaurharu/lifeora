@@ -1,0 +1,41 @@
+import { type DynamicModule, Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { Auth, CODE_SENDER, type CodeSender, consoleSender } from './auth.js';
+import { ChatController } from './chat.controller.js';
+import { ChoresController } from './chores.controller.js';
+import { config } from './config.js';
+import { Db } from './db.js';
+import { FILES, type FileStore, folder, supabaseFiles } from './files.js';
+import { FoodController } from './food.controller.js';
+import { HouseholdsController } from './households.controller.js';
+import { Errors, Guard } from './http.js';
+import { MoneyController } from './money.controller.js';
+import { PeopleController } from './people.controller.js';
+import { PlanController } from './plan.controller.js';
+import { RecordsController } from './records.controller.js';
+import { ScoreController } from './score.controller.js';
+import './life.js';
+import { openMeteo, WEATHER, type WeatherSource } from './weather.js';
+import { WeatherController } from './weather.controller.js';
+
+export const CONTROLLERS = [PeopleController, HouseholdsController, PlanController, ChoresController, WeatherController, FoodController, MoneyController, RecordsController, ScoreController, ChatController];
+export interface Outside { sender?: CodeSender; weather?: WeatherSource; files?: FileStore }
+const files = () => config.supabaseUrl && process.env.SUPABASE_SERVICE_KEY ? supabaseFiles(config.supabaseUrl, process.env.SUPABASE_SERVICE_KEY) : folder;
+
+@Module({})
+export class AppModule {
+  static with(o: Outside = {}): DynamicModule {
+    return { module: AppModule, controllers: CONTROLLERS, providers: [Db, Auth, { provide: CODE_SENDER, useValue: o.sender ?? consoleSender }, { provide: WEATHER, useValue: o.weather ?? openMeteo },
+      { provide: FILES, useValue: o.files ?? files() }, { provide: APP_GUARD, useClass: Guard }, { provide: APP_FILTER, useClass: Errors }] };
+  }
+}
+export async function createApp(o: Outside = {}) {
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(o), new FastifyAdapter({ bodyLimit: 1_000_000, trustProxy: true }), { logger: ['error', 'warn'] });
+  app.enableCors({ origin: config.webOrigin.split(','), allowedHeaders: ['authorization', 'content-type', 'x-confirm'], methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] });
+  app.getHttpAdapter().getInstance().addContentTypeParser(['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/octet-stream'], { parseAs: 'buffer', bodyLimit: 10_000_000 }, (_r: unknown, b: Buffer, done: (e: null, b: Buffer) => void) => done(null, b));
+  app.enableShutdownHooks();
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  return app;
+}

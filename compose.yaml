@@ -1,0 +1,8 @@
+# The database for your own computer. Not for real users.
+services:
+  database:
+    image: postgres:16
+    environment: { POSTGRES_USER: lifeora, POSTGRES_PASSWORD: lifeora, POSTGRES_DB: lifeora }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["lifeora-data:/var/lib/postgresql/data"]
+volumes: { lifeora-data: {} }

@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Lifeora", "slug": "lifeora", "version": "1.0.0", "orientation": "portrait", "icon": "./assets/icon.png", "scheme": "lifeora", "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "app.lifeora.mobile", "supportsTablet": true,
+      "infoPlist": { "NSMotionUsageDescription": "Lifeora counts your steps only if you turn step counting on.", "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "app.lifeora.mobile", "adaptiveIcon": { "backgroundColor": "#FFFFFF", "foregroundImage": "./assets/adaptive.png" }, "allowBackup": false,
+      "permissions": ["android.permission.health.READ_STEPS", "android.permission.health.READ_SLEEP", "android.permission.SCHEDULE_EXACT_ALARM", "android.permission.PACKAGE_USAGE_STATS"],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "web": { "output": "single", "favicon": "./assets/favicon.png", "name": "Lifeora", "themeColor": "#6558C9", "backgroundColor": "#F7F6FC" },
+    "plugins": [
+      "expo-router", "expo-secure-store", "expo-localization", "expo-background-task", "@react-native-community/datetimepicker", "react-native-health-connect",
+      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
+      ["expo-notifications", { "color": "#6558C9" }],
+      ["expo-local-authentication", { "faceIDPermission": "Unlock your private sections." }],
+      ["expo-image-picker", { "cameraPermission": "Take a photo of a receipt.", "photosPermission": "Choose a photo of a receipt.", "microphonePermission": false }],
+      ["expo-splash-screen", { "backgroundColor": "#F7F6FC", "image": "./assets/logo.png", "imageWidth": 120 }]
+    ],
+    "experiments": { "typedRoutes": false, "reactCompiler": true }
+  }
+}
