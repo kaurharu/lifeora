@@ -7,9 +7,9 @@
     "build": "npm run build -w @lifeora/shared && npm run build -w @lifeora/server",
     "typecheck": "npm run build -w @lifeora/shared && npm run typecheck -w @lifeora/server && npm run typecheck -w @lifeora/app",
     "test": "npm run build -w @lifeora/shared && npm test -w @lifeora/shared && npm test -w @lifeora/server && npm test -w @lifeora/app",
-    "db:migrate": "npm run migrate -w @lifeora/server",
-    "dev:server": "npm run dev -w @lifeora/server",
-    "dev:worker": "npm run worker -w @lifeora/server",
-    "dev:app": "npm run web -w @lifeora/app"
+    "db:migrate": "npm run build -w @lifeora/shared && npm run migrate -w @lifeora/server",
+    "dev:server": "npm run build -w @lifeora/shared && npm run dev -w @lifeora/server",
+    "dev:worker": "npm run build -w @lifeora/shared && npm run worker -w @lifeora/server",
+    "dev:app": "npm run build -w @lifeora/shared && npm run web -w @lifeora/app"
   }
 }

@@ -7,7 +7,7 @@ const need = (k: string, dev: string): string => {
 export const config = {
   production: process.env.NODE_ENV === 'production',
   port: Number(process.env.PORT ?? 8080),
-  databaseUrl: need('DATABASE_URL', 'postgres://lifeora:lifeora@localhost:5432/lifeora'),
+  databaseUrl: need('DATABASE_URL', 'postgres://lifeora:lifeora@localhost:55432/lifeora'),
   /** "codes" signs people in with codes from this server; "supabase" accepts Supabase tokens. */
   authMode: (process.env.AUTH_MODE ?? 'codes') as 'codes' | 'supabase',
   authSecret: need('AUTH_SECRET', 'local-development-secret-not-for-real-use'),

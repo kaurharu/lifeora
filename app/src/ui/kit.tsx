@@ -6,7 +6,7 @@ import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, type StyleProp, Switch, Text, TextInput, type TextInputProps, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { t, useLang, why } from '@/lib/i18n';
+import { t, useLang, why, whyField } from '@/lib/i18n';
 import { type ApiError, refresh, useStore } from '@/lib/store';
 import { C, font, shadow } from './theme';
 
@@ -145,11 +145,12 @@ export const Empty = ({ title, children }: Kids & { title: string }) => <View st
 export const Wait = ({ of }: { of: { loading: boolean; error: string | null; data?: unknown } }) => of.loading ? <ActivityIndicator accessibilityLabel={t('Loading')} color={C.accent} style={{ padding: 24 }} /> : of.error && of.data === undefined ? <Note bad title={t('We could not open this')}>{why(of.error)}</Note> : null;
 /** Runs a save. What was typed stays on screen if it fails. */
 export function useAct() {
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), live = useRef(true);
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [detail, setDetail] = useState<unknown>(null), live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  const run = async (f: () => Promise<unknown>) => { if (busy) return; setBusy(true); setError(null); try { await f(); } catch (e) { if (live.current) setError((e as ApiError).code ?? 'unexpected'); } finally { if (live.current) setBusy(false); } };
+  const fail = (e: unknown) => { if (live.current) { setDetail((e as ApiError).detail); setError((e as ApiError).code ?? 'unexpected'); } };
+  const run = async (f: () => Promise<unknown>) => { if (busy) return; setBusy(true); setError(null); try { await f(); } catch (e) { fail(e); } finally { if (live.current) setBusy(false); } };
   // Ticks are never dropped: a second one waits for the first, so they also reach the server in order.
   const line = useRef<Promise<unknown>>(Promise.resolve());
-  const add = (f: () => Promise<unknown>) => { setError(null); line.current = line.current.then(f).catch((e) => { if (live.current) setError((e as ApiError).code ?? 'unexpected'); refresh(); }); return line.current; };
-  return { busy, run, add, error, note: error ? <Note bad title={t('We could not save this')}>{why(error)}</Note> : null, clear: () => setError(null) };
+  const add = (f: () => Promise<unknown>) => { setError(null); line.current = line.current.then(f).catch((e) => { fail(e); refresh(); }); return line.current; };
+  return { busy, run, add, error, note: error ? <Note bad title={t('We could not save this')}>{(error === 'bad_request' && whyField(detail)) || why(error)}</Note> : null, clear: () => setError(null) };
 }

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { countryOf, DIAL, type DialCountry, needsCountry, readContact } from '@lifeora/shared';
 import { DAY_NAMES } from '@/lib/dates';
 import { setGuestLanguage, t, useLang } from '@/lib/i18n';
 import { agree, api, patchMe, signIn, useStore } from '@/lib/store';
@@ -11,10 +12,11 @@ import { Platform } from 'react-native';
 export const Credit = () => <P size={13} w={600} center>{t('Designed by Harinder Kaur')}</P>;
 
 export function Welcome() {
-  const lang = useLang(), [to, setTo] = useState(''), [code, setCode] = useState(''), [sent, setSent] = useState(false), [adult, setAdult] = useState(false), a = useAct(), [, again] = useState(0);
+  const lang = useLang(), [typed, setTyped] = useState(''), [land, setLand] = useState<DialCountry>(() => countryOf(deviceZone())), [wrong, setWrong] = useState(false), to = readContact(typed, land), [code, setCode] = useState(''), [sent, setSent] = useState(false), [adult, setAdult] = useState(false), a = useAct(), [, again] = useState(0);
   const device = Platform.select({ ios: 'iPhone', android: 'Android phone', default: 'Web browser' });
+  const ask = () => { if (!to) { setWrong(true); return; } void a.run(async () => { await api('POST', '/auth/code', { to }); setCode(''); setSent(true); }); };
   if (sent) return <Screen title={t('Enter your code')} action={{ label: t('Change'), onPress: () => setSent(false) }} foot={<Btn busy={a.busy} disabled={code.length < 6 || !adult} onPress={() => a.run(async () => { const r = await api('POST', '/auth/verify', { to, code, adult, device }); await signIn(r.token); })}>{t('Continue')}</Btn>}>
-    <P>{t('We sent a 6-digit code to {to}.', { to })}</P>{a.note}
+    <P>{t('We sent a 6-digit code to {to}.', { to: to ?? '' })}</P>{a.note}
     <Field label={t('Code')} value={code} onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoFocus />
     <Card><Row title={t('I am 18 or older')} sub={t('Lifeora accounts are for adults. Children can be added as profiles later.')} done={adult} onDone={setAdult} /></Card>
     <Btn kind="line" onPress={() => a.run(() => api('POST', '/auth/code', { to }))}>{t('Send a new code')}</Btn>
@@ -22,8 +24,10 @@ export function Welcome() {
   return <Screen title={t('Welcome to Lifeora')}>
     <Logo size={96} /><P size={20} w={600}>{t('One place for your day, your home and the people you look after.')}</P>
     <Chips options={[{ v: 'en', l: 'English' }, { v: 'hi', l: 'हिन्दी' }]} value={lang} onChange={(v) => { setGuestLanguage(v); again((n) => n + 1); }} />{a.note}
-    <Field label={t('Phone number or email')} value={to} onChange={setTo} autoCapitalize="none" autoComplete="email" keyboardType="email-address" onSubmitEditing={() => to && a.run(async () => { await api('POST', '/auth/code', { to: to.trim() }); setSent(true); })} />
-    <Btn busy={a.busy} disabled={!to.trim()} onPress={() => a.run(async () => { await api('POST', '/auth/code', { to: to.trim() }); setSent(true); })}>{t('Send me a code')}</Btn>
+    <Field label={t('Phone number or email')} value={typed} onChange={(v) => { setTyped(v); setWrong(false); }} autoCapitalize="none" autoCorrect={false} autoComplete="username" keyboardType="email-address" onSubmitEditing={ask} />
+    {needsCountry(typed) && <><Label>{t('Which country is this number from?')}</Label><Chips options={COUNTRIES().map((c) => ({ v: c.v, l: `${c.l} +${DIAL[c.v as DialCountry]}` }))} value={land} onChange={(v) => { setLand(v); setWrong(false); }} />{to && <Small>{t('We will send the code to {to}.', { to })}</Small>}</>}
+    {wrong && <Note bad title={t('Please check this')}>{typed.includes('@') ? t('This email is not complete. It should look like name@example.com.') : t('This does not look like a full phone number or email. Check the digits and the country. For a country not listed, start with + and its code.')}</Note>}
+    <Btn busy={a.busy} disabled={!typed.trim()} onPress={ask}>{t('Send me a code')}</Btn>
     <Small>{t('By continuing you agree to the terms and privacy policy.')}</Small>
     <View style={{ paddingTop: 12 }}><Credit /></View>
   </Screen>;
@@ -45,7 +49,7 @@ export function Setup() {
   const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean), i = STEPS.indexOf(step), kinds: string[] = f.work.kinds ?? [];
   const next = () => (one ? router.back() : i < STEPS.length - 1 ? router.push(`/setup/${STEPS[i + 1]}` as any) : router.replace('/setup/split' as any));
   const send = (p: object) => a.run(async () => { await patchMe(!one && i === STEPS.length - 1 ? { ...p, setupDone: true } : p); next(); });
-  const part = { language: { language: f.language, country: f.country, currency: f.currency, ...(!one && { timeZone: deviceZone() }) }, modules: { modules: f.modules }, you: { ...(f.name.trim() && { name: f.name }), style: f.style, diet: f.diet ?? null, avoidFoods: list(f.avoid), wakeAt: f.wakeAt, sleepAt: f.sleepAt }, work: { work: f.work }, family: { family: f.family, ...(f.family.children === 'yes' && !f.modules.includes('children') && { modules: [...f.modules, 'children'] }) } }[step];
+  const part = { language: { language: f.language, country: f.country, currency: f.currency, ...(!one && { timeZone: deviceZone() }) }, modules: { modules: f.modules }, you: { ...(f.name.trim() && { name: f.name }), style: f.style, diet: f.diet ?? null, avoidFoods: list(f.avoid), wakeAt: f.wakeAt, sleepAt: f.sleepAt }, work: { work: Object.fromEntries(Object.entries(f.work).filter(([, v]) => v !== '')) }, family: { family: f.family, ...(f.family.children === 'yes' && !f.modules.includes('children') && { modules: [...f.modules, 'children'] }) } }[step];
   const foot = <><Btn busy={a.busy} onPress={() => send(part)}>{one ? t('Save') : t('Continue')}</Btn>{!one && i > 1 && <Btn kind="line" onPress={() => send(i === STEPS.length - 1 ? {} : { modules: f.modules })}>{t('Skip for now')}</Btn>}</>;
   const title = { language: t('Language and currency'), modules: t('What should Lifeora help with?'), you: t('About you'), work: t('Your work'), family: t('Your home and family') }[step];
   return <Screen title={title} backTo={one ? '/profile' : i > 0 ? `/setup/${STEPS[i - 1]}` : undefined} foot={foot}>{a.note}
@@ -59,7 +63,7 @@ export function Setup() {
     {step === 'work' && <><P>{t('This helps Lifeora plan around your day. Every question is optional.')}</P><Label>{t('What do you do? Pick all that apply.')}</Label><Chips many options={KINDS()} value={kinds} onChange={(v) => work({ kinds: v })} />
       {(kinds.includes('job') || kinds.includes('student')) && <><Label>{t('How are your work hours?')}</Label><Chips options={[{ v: 'permanent', l: t('Permanent shift') }, { v: 'rotating', l: t('Rotating shifts') }, { v: 'flexible', l: t('Flexible') }]} value={f.work.hours} onChange={(v) => work({ hours: v, ...(v === 'rotating' && !f.work.shifts && { shifts: [{ name: t('Morning'), start: '06:00', end: '14:00' }, { name: t('Evening'), start: '14:00', end: '22:00' }, { name: t('Night'), start: '22:00', end: '06:00' }], thisWeek: t('Morning') }) })} />
         {f.work.hours === 'rotating' && <><Label>{t('Your shift this week')}</Label><Chips options={(f.work.shifts ?? []).map((s: any) => s.name)} value={f.work.thisWeek} onChange={(v) => { const s = f.work.shifts.find((x: any) => x.name === v); work({ thisWeek: v, start: s.start, end: s.end }); }} /><Small>{t('Change the times below if yours are different.')}</Small></>}
-        <Two><TimeField label={t('Start')} value={f.work.start ?? ''} onChange={(v) => work({ start: v })} /><TimeField label={t('End')} value={f.work.end ?? ''} onChange={(v) => work({ end: v })} /></Two>
+        <Two><TimeField optional label={t('Start')} value={f.work.start ?? ''} onChange={(v) => work({ start: v })} /><TimeField optional label={t('End')} value={f.work.end ?? ''} onChange={(v) => work({ end: v })} /></Two>
         <Label>{t('Work days')}</Label><Chips many options={DAY_NAMES().map((l, n) => ({ v: String(n + 1), l }))} value={(f.work.days ?? []).map(String)} onChange={(v) => work({ days: v.map(Number).sort() })} /><Label>{t('Where do you work?')}</Label><Chips options={[{ v: 'outside', l: t('Outside home') }, { v: 'home', l: t('From home') }, { v: 'both', l: t('Both') }]} value={f.work.place} onChange={(v) => work({ place: v })} /></>}
       {kinds.includes('homemaker') && <><H>{t('Your day at home')}</H><Label>{t('What takes most of your time?')}</Label><Chips many options={[t('Cooking'), t('Cleaning'), t('Laundry'), t('Shopping'), t('Children'), t('Caring for elders')]} value={f.work.home?.tasks ?? []} onChange={(v) => work({ home: { ...f.work.home, tasks: v } })} /><Field label={t('Time you want for yourself')} value={f.work.home?.ownTime ?? ''} onChange={(v) => work({ home: { ...f.work.home, ownTime: v } })} /></>}
       {kinds.includes('business') && <><H>{t('Your business')}</H><Field label={t('What kind of business?')} value={f.work.business?.kind ?? ''} onChange={(v) => work({ business: { ...f.work.business, kind: v } })} /><Small>{t('Lifeora keeps these as tasks and reminders. It is not accounting software.')}</Small></>}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 
-const ADMIN = process.env.TEST_DATABASE_URL ?? 'postgres://lifeora:lifeora@localhost:5432/postgres';
+const ADMIN = process.env.TEST_DATABASE_URL ?? 'postgres://lifeora:lifeora@localhost:55432/postgres';
 /** A fresh database and server for one test file. */
 export async function start(outside: Record<string, unknown> = {}) {
   const name = `lifeora_test_${randomUUID().slice(0, 8)}`;

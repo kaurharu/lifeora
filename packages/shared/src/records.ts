@@ -27,7 +27,7 @@ export const RECORDS = {
   dose: kind('health', o({ medicineId: id, time: clock, state: z.enum(['taken', 'skipped']) })),
   waterGoal: kind('health', o({ ml: num(250, 6000), remindEvery: num(1, 12).nullable().default(null) })),
   weightGoal: kind('health', o({ aim: z.enum(['lose', 'stay', 'gain', 'record']), heightCm: num(80, 250), targetKg: num(20, 300).optional(), hideNumbers: z.boolean().default(false) })),
-  healthGoal: kind('health', o({ title: s(120).min(1), target: num(0, 1e6), unit: s(30), now: num(0, 1e6).default(0), by: day.optional() })),
+  healthGoal: kind('health', o({ title: s(120).min(1), target: num(0, 1e6), unit: s(30).default(''), now: num(0, 1e6).default(0), by: day.optional() })),
   routine: kind('health', o({ title: s(120).min(1), steps: z.array(step).min(1).max(30) })),
   workoutPlan: kind('health', o({ title: s(120).min(1), days: z.array(z.number().int().min(1).max(7)).min(1), at: clock, steps: z.array(step).min(1).max(40), alarm: z.boolean().default(true) })),
   workoutDone: kind('health', o({ planId: id.optional(), title: s(120), minutes: num(1, 1440) })),
@@ -67,6 +67,6 @@ export const DAILY = ['sleep', 'steps', 'dayCheck', 'screenTime'] as const;
 export type RecordKind = keyof typeof RECORDS;
 export type RecordData<K extends RecordKind> = z.infer<(typeof RECORDS)[K]['schema']>;
 export const RECORD_KINDS = Object.keys(RECORDS) as RecordKind[];
-export const Child = o({ name: s(80).min(1), bornOn: day, allergies: list(50, 80).default([]), bloodGroup: s(5).optional(), doctor: s(200).optional(), emergency: s(200).optional(), note });
+export const Child = o({ name: s(80).min(1), bornOn: day, allergies: list(50, 80).default([]), bloodGroup: s(20).optional(), doctor: s(200).optional(), emergency: s(200).optional(), note });
 /** Pregnancy and children's details need their own agreement before anything is saved. */
 export const GROUP_CONSENT: Partial<Record<Group, 'health' | 'pregnancy' | 'children'>> = { health: 'health', pregnancy: 'pregnancy', children: 'children' };

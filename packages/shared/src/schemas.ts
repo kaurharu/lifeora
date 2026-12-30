@@ -90,7 +90,7 @@ export const InviteInput = z.strictObject({ id, sentTo: text(200).nullable().def
 export const RoleInput = z.strictObject({ role: z.enum(['owner', 'admin', 'member']) });
 export const NoteInput = z.strictObject({ id, body: text(500).min(1) });
 
-const contact = z.union([z.email().transform((v) => v.toLowerCase()), z.string().regex(/^\+[1-9]\d{7,14}$/)]);
+const contact = z.union([z.string().trim().pipe(z.email()).transform((v) => v.toLowerCase()), z.string().transform((v) => v.replace(/[\s().-]/g, '')).pipe(z.string().regex(/^\+[1-9]\d{7,14}$/))]);
 export const CodeRequest = z.strictObject({ to: contact });
 export const CodeVerify = z.strictObject({ to: contact, code: z.string().regex(/^\d{6}$/), adult: z.boolean().default(false), device: text(80).default('Unknown device') });
 export const ConsentInput = z.strictObject({ category: z.enum(CONSENTS), granted: z.boolean(), wordingVersion: text(40).min(1) });

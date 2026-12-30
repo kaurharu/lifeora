@@ -1,6 +1,6 @@
 { "name": "@lifeora/server", "version": "0.1.0", "private": true, "type": "module",
   "scripts": { "build": "tsc -p .", "typecheck": "tsc -p . --noEmit", "test": "npm run build && node --test --test-concurrency=1 \"dist/test/*.test.js\"",
-    "migrate": "npm run build && node --env-file-if-exists=../.env dist/src/migrate.js", "start": "node --env-file-if-exists=../.env dist/src/main.js", "worker": "node --env-file-if-exists=../.env dist/src/worker.js", "dev": "npm run build && node --env-file-if-exists=../.env dist/src/main.js" },
+    "migrate": "npm run build && node --env-file-if-exists=../.env dist/src/migrate.js", "start": "node --env-file-if-exists=../.env dist/src/main.js", "worker": "npm run build && node --env-file-if-exists=../.env dist/src/worker.js", "dev": "npm run build && node --env-file-if-exists=../.env dist/src/main.js" },
   "dependencies": { "@lifeora/shared": "0.1.0", "@nestjs/common": "12.8.0", "@nestjs/core": "12.8.0", "@nestjs/platform-fastify": "12.8.0",
     "jose": "6.3.1", "luxon": "3.7.2", "pg": "8.23.1", "reflect-metadata": "^0.2.2", "rxjs": "^7.8.2", "zod": "4.6.7" },
   "devDependencies": { "@types/luxon": "^3.7.0", "@types/node": "^22.0.0", "@types/pg": "^8.15.0", "typescript": "~6.0.3" } }

@@ -17,4 +17,15 @@ const ERR: Record<string, string> = {
   goal_outside_range: 'That goal is outside a healthy range for your height. Please talk to a doctor about the right goal for you.', goal_paused: 'Weight-loss goals are paused during pregnancy and recovery after birth.', unsafe_food: 'This meal contains a food that someone eating it avoids.',
   not_a_member: 'That person is not in this home or group.', owner_must_transfer: 'You run a home or group. Choose a new owner or delete it first.', invitation_not_found: 'This invitation has ended. Ask for a new one.', invitation_closed: 'This invitation has ended. Ask for a new one.', exchange_closed: 'This swap was already answered.', file_type: 'Please choose a photo or a PDF.',
 };
+/** The names people see for the fields that the server can refuse. */
+const FIELD: Record<string, string> = {
+  to: 'Phone number or email', code: 'Code', name: 'Name', title: 'Name', wakeAt: 'Usually up at', sleepAt: 'Asleep by', avoidFoods: 'Allergies or foods to avoid, with commas', interests: 'Things you like, with commas', start: 'Start', end: 'End', startsAt: 'Time', endsAt: 'Until', at: 'Time', day: 'Date', time: 'Time', times: 'Times', days: 'Days', repeat: 'Repeat',
+  notes: 'Notes', note: 'Note', place: 'Place', room: 'Room', amount: 'Amount', price: 'Price', quantity: 'Amount', shop: 'Shop', category: 'Category', dueOn: 'First due date', spentOn: 'Date', boughtOn: 'Bought on', expiresOn: 'Expires', bornOn: 'Date of birth', minutes: 'Minutes', servings: 'Servings', ingredients: 'Ingredients', steps: 'Steps', body: 'Message',
+  allergies: 'Allergies, with commas', bloodGroup: 'Blood group', doctor: 'Doctor and phone', emergency: 'Who to call in an emergency', shares: 'How costs are split', asleepAt: 'Fell asleep', wokeAt: 'Woke up', count: 'Steps', kg: 'Weight, kg', heightCm: 'Height, cm', targetKg: 'Goal, kg', url: 'Link',
+};
+/** "Check this: Date of birth." Null when the server did not say, or the field has no name on screen. */
+export function whyField(detail: unknown): string | null {
+  const path = Array.isArray(detail) ? String(detail[0]?.field ?? '').split('.') : [], key = path.reverse().find((k) => FIELD[k]);
+  return key ? t('Check this: {field}.', { field: t(FIELD[key]!) }) : null;
+}
 export const why = (code: string) => t(ERR[code] ?? 'Something went wrong. Please try again.');
