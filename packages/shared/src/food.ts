@@ -52,3 +52,14 @@ export function compareToPantry(ingredients: Ingredient[], scale: number, pantry
   }
   return { have, missing };
 }
+
+const MEAT = ['chicken', 'mutton', 'lamb', 'beef', 'pork', 'bacon', 'ham', 'turkey', 'duck', 'meat', 'keema', 'murgh', 'gosht', 'sausage', 'gelatin', 'gelatine', 'bone broth', 'chicken stock'], word = (text: string, w: string) => (/^[a-z ]+$/.test(w) ? new RegExp(`(^|[^a-z])${w}(s|es)?([^a-z]|$)`).test(text) : text.includes(w));
+const speaks = (text: string, family: string) => { const f = [...Object.keys(MISLEADING)].filter((k) => FAMILY[family]!.includes(k)).flatMap((k) => MISLEADING[k]!).reduce((r, m) => r.replaceAll(m, ' '), norm(text)); return FAMILY[family]!.some((w) => word(f, w)); };
+/** The strictest diet a recipe really fits, whatever it calls itself. */
+export function realDiet(said: Diet, foods: string[]): Diet {
+  const all = norm(foods.join(' , ')), order: Diet[] = ['vegan', 'vegetarian', 'egg', 'non_vegetarian'];
+  const found: Diet = MEAT.some((w) => word(all, w)) || speaks(all, 'fish') || speaks(all, 'shellfish') ? 'non_vegetarian' : speaks(all, 'egg') ? 'egg' : speaks(all, 'milk') || word(all, 'honey') ? 'vegetarian' : 'vegan';
+  return order[Math.max(order.indexOf(said), order.indexOf(found))]!;
+}
+/** An allergy food that the steps use but the ingredients leave out, such as "fry in ghee". */
+export const leftOut = (ingredients: string[], steps: string[]): string | null => Object.keys(FAMILY).find((f) => speaks(steps.join(' . '), f) && !ingredients.some((i) => unsafeFor(i, [f]))) ?? null;

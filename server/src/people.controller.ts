@@ -10,10 +10,10 @@ import { settingsOf } from './reminders.js';
 
 const COLUMNS: Record<string, string> = { setupDone: 'setupDoneAt', sharing: 'fieldSharing', alerts: 'alertSettings' };
 export async function loadMe(t: Tx, id: string) {
-  const { fieldSharing, alertSettings, closedAt, ...p } = (await t.one('select * from person where id = $1', id))!;
+  const { fieldSharing, alertSettings, closedAt, assistant, plansMade, ...p } = (await t.one('select * from person where id = $1', id))!;
   const consents = await t.all('select distinct on (category) category, granted, wording_version, at from consent where person_id = $1 order by category, id desc', id);
   const households = await t.all('select h.*, m.role from household h join membership m on m.household_id = h.id where m.person_id = $1 order by m.joined_at', id);
-  return { ...p, sharing: fieldSharing, alerts: settingsOf({ alertSettings }), consents, households };
+  return { ...p, assistantName: assistant.name ?? null, hey: !!assistant.hey, sharing: fieldSharing, alerts: settingsOf({ alertSettings }), consents, households };
 }
 
 @Controller()

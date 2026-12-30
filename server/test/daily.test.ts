@@ -15,7 +15,7 @@ test('every route names the permission it needs', async () => {
   const { CONTROLLERS } = await import('../src/app.module.js');
   let n = 0;
   for (const c of CONTROLLERS) for (const m of Object.getOwnPropertyNames(c.prototype).filter((x) => x !== "constructor")) {
-    const f = (c.prototype as any)[m];
+    const f = Object.getOwnPropertyDescriptor(c.prototype, m)?.value; if (typeof f !== 'function') continue;
     if (Reflect.getMetadata('path', f) !== undefined) { n++; assert.ok(Reflect.getMetadata('needs', f), `${c.name}.${m}`); }
   }
   assert.ok(n > 40);

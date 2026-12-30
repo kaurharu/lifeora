@@ -19,3 +19,9 @@ services:
       - { key: WEB_ORIGIN, sync: false }
       - { key: SEAL_KEY, sync: false }      # openssl rand -base64 32. Keep a copy: without it, private details cannot be opened.
       - { key: AUTH_SECRET, generateValue: true }
+      - { key: ASSISTANT, value: "off" }
+      - { key: ASSISTANT_SERVICE, value: openai }
+      - { key: ASSISTANT_MONTHLY_USD, value: "2.50" }
+      - { key: GEMINI_API_KEY, sync: false }
+      - { key: OPENAI_API_KEY, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }

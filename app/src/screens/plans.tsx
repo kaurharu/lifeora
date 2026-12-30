@@ -1,0 +1,61 @@
+import { DateTime } from 'luxon';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { clock, date, DAY_NAMES, plus, today } from '@/lib/dates';
+import { t, why } from '@/lib/i18n';
+import { ApiError, api, newId, refresh, save, useGet, useStore } from '@/lib/store';
+import { Btn, Card, Chips, Empty, Field, go, H, Label, Note, Row, Screen, Small, Toggle, Two, useAct } from '@/ui/kit';
+import { DateField, TimeField } from '@/ui/when';
+import { NewRecipe, ShareToggle } from './cook';
+import { useOwner } from './food';
+import { AiOff, LimitNote } from './limits';
+import { afterSave } from './records';
+
+const MEALS = () => [{ v: 'breakfast', l: t('Breakfast') }, { v: 'lunch', l: t('Lunch') }, { v: 'snack', l: t('Snack') }, { v: 'dinner', l: t('Dinner') }];
+/** Asks the server for a plan, and explains a refusal in words that fit plans. */
+function useMake() {
+  const [busy, setBusy] = useState(false), [no, setNo] = useState(''), [ai, setAi] = useState(false);
+  const make = async (path: string, body: any, then: (r: any) => void) => { if (busy) return; setBusy(true); setAi(!!body.ai); setNo(''); try { then(await api('POST', path, body)); } catch (e) { const x = e as ApiError; setNo(x.code === 'plans_used' && !x.detail?.ai ? t('You can make two new plans in seven days. You can make the next one on {date}.', { date: date(x.detail?.next ?? today()) }) : why(x.code ?? '')); } finally { setBusy(false); refresh(); } };
+  return { busy, ai, make, note: no ? <Note bad title={t('We could not make a plan')}>{no}</Note> : null };
+}
+
+/** A week of meals, with new recipes by the AI or from fixed rules. Nothing is saved until the person saves it. */
+export function MealWeek() {
+  const [id, Owner, q] = useOwner(), me = useStore((s) => s.me), [from, setFrom] = useState(today()), [days, setDays] = useState('7'), [meals, setMeals] = useState(['breakfast', 'lunch', 'dinner']), [plan, setPlan] = useState<any>(null), m = useMake(), a = useAct(), home = useGet(id ? `/households/${id}` : null), lib = useGet<any>('/library'), ai = lib.data, [share, setShare] = useState(true);
+  const ask = (p: object) => m.make('/plans/meals', { household: id, from, days: Number(days), meals, ...p }, (r) => setPlan({ ...r, asked: p, meals: r.meals.map((x: any) => ({ ...x, key: newId() })) })), fresh = (plan?.drafts ?? []).filter((d: any) => plan.meals.some((x: any) => x.recipeId === d.id));
+  const drop = (n: number) => setPlan({ ...plan, meals: plan.meals.filter((_: any, i: number) => i !== n) });
+  const keep = () => a.run(async () => { const left = [...plan.meals]; if (fresh.length) await api('POST', '/library/choose', { ids: fresh.map((d: any) => d.id), share }); try { while (left.length) { const x = left[0]; await api('PUT', `/meals/${x.key}`, { householdId: id, day: x.day, meal: x.meal, recipeId: x.recipeId, title: x.title, servings: plan.eaters.length, eaters: plan.eaters }); left.shift(); } } finally { setPlan({ ...plan, meals: left }); refresh(); } router.replace('/food/meals' as any); });
+  if (plan) return <Screen title={t('Your meal plan')} backTo="/food/meals" foot={plan.meals.length ? <Two><Btn kind="line" onPress={() => setPlan(null)}>{t('Start again')}</Btn><Btn busy={a.busy} onPress={keep}>{t('Save this plan')}</Btn></Two> : <Btn kind="line" onPress={() => setPlan(null)}>{t('Start again')}</Btn>}>{a.note}
+    {!plan.meals.length ? <Empty title={t('Nothing to add')}>{t('These meals are already planned, or no idea is safe for everyone eating.')}</Empty> : <Small>{t('Tap a meal to take it out. Nothing is saved yet.')}</Small>}
+    {plan.asked.ai && plan.from === 'library' && <><Note title={t('These recipes were already in the library')}>{t('So this did not use your AI plan.')}</Note>{ai?.meals.left > 0 && <Btn kind="line" busy={m.busy} onPress={() => ask({ ai: true, fresh: true })}>{t('Ask the AI for new recipes')}</Btn>}{m.note}</>}
+    {plan.unknown > 0 && <Note bad title={t('Check allergies first')}>{t('{n} people here have not shared the foods they avoid, so this plan may not be safe for them. They can share it in Privacy and data.', { n: plan.unknown })}</Note>}
+    {[...new Set<string>(plan.meals.map((x: any) => x.day))].map((d) => <View key={d} style={{ gap: 8 }}><H>{date(d)}</H><Card>{plan.meals.map((x: any, n: number) => x.day === d ? <Row key={x.key} icon={x.recipeId ? 'book-open' : 'coffee'} title={x.title} sub={MEALS().find((y) => y.v === x.meal)!.l} right={t('Remove')} onPress={() => drop(n)} /> : null)}</Card></View>)}
+    {fresh.length > 0 && <><H>{t('New recipes by AI')}</H>{fresh.map((d: any) => <NewRecipe key={d.id} r={d} />)}<ShareToggle on={share} set={setShare} /></>}</Screen>;
+  return <Screen title={t('Plan my meals')} backTo="/food/meals" foot={<>{ai?.ready && ai.meals.left > 0 && <Btn icon="zap" busy={m.busy && m.ai} disabled={m.busy || !meals.length || !from} onPress={() => ask({ ai: true })}>{t('Make my plan with AI')}</Btn>}<Btn kind={ai?.ready && ai.meals.left > 0 ? 'line' : 'main'} busy={m.busy && !m.ai} disabled={m.busy || !meals.length || !from} onPress={() => ask({})}>{t('Make it from the library')}</Btn></>}>{m.note}{m.busy && m.ai && <Small>{t('This can take up to a minute.')}</Small>}{ai?.ready ? <LimitNote kind="meals" x={ai.meals} owner={ai.owner} /> : <AiOff lib={ai} />}{Owner()}
+    <DateField label={t('Start')} value={from} onChange={(v) => v && setFrom(v)} /><Label>{t('How many days?')}</Label><Chips options={['3', '5', '7'].map((n) => ({ v: n, l: t('{n} days', { n }) }))} value={days} onChange={setDays} /><Label>{t('Which meals?')}</Label><Chips many options={MEALS()} value={meals} onChange={setMeals} />
+    <Card><Row icon="heart" title={t('Your diet and foods to avoid')} sub={me.avoidFoods?.length ? me.avoidFoods.join(', ') : t('None added yet')} onPress={() => go('/setup/you?one=1')} />{id ? <Row icon="users" title={t('For everyone in {name}', { name: home.data?.name ?? '' })} sub={t('Foods that anyone avoids are left out, if they share them.')} /> : null}</Card>
+    <Small>{t('With AI, Lifeora adds new recipes. From the library, it uses saved recipes and simple ideas, and costs nothing. These are general ideas, not a medical diet. If you have a health condition, ask your doctor or a dietitian.')}</Small></Screen>;
+}
+
+const BECAUSE = () => ({ hard_job: t('Your work is physically hard, so the plan is light and leaves more rest days.'), drives: t('You drive for work, so also stand up and stretch at each break.'), mental_job: t('Your work is hard on the mind, so easy movement can help you switch off.'), new: t('You are starting out, so every exercise is gentle.'), sore: t('Exercises that load the places you chose are left out.') }) as Record<string, string>;
+/** A week of exercise by the AI, from the library or by fixed rules, then changed and saved as an ordinary workout plan. */
+export function WorkoutWeek() {
+  const [f, setF] = useState<any>({ level: 'new', place: 'home', days: '3', minutes: '30', aim: 'active', sore: [], unwell: null }), put = (p: object) => setF((o: any) => ({ ...o, ...p })), [plan, setPlan] = useState<any>(null), edit = (p: object) => setPlan((o: any) => ({ ...o, ...p })), m = useMake(), a = useAct(), lib = useGet<any>('/library'), ai = lib.data, [share, setShare] = useState(true), [made, setMade] = useState<any>(null), off = m.busy || f.unwell === null || f.unwell === 'yes';
+  const ask = (p: object) => m.make('/plans/workout', { ...f, days: Number(f.days), minutes: Number(f.minutes), unwell: f.unwell === 'yes', ...p }, (r) => { setMade({ ...r, asked: p }); setPlan({ ...r.plan, key: newId() }); });
+  if (plan) return <Screen title={t('Your workout plan')} backTo="/health/workouts" foot={<Two><Btn kind="line" onPress={() => setPlan(null)}>{t('Start again')}</Btn><Btn busy={a.busy} disabled={!plan.title.trim() || !plan.days.length || !plan.steps.length || !plan.at} onPress={() => a.run(async () => { const { because, key, ...data } = plan; if (made.draft) { await api('POST', '/library/choose', { ids: [made.draft], share }); setMade({ ...made, draft: null }); } const r = await save('PUT', `/records/workoutPlan/${key}`, { day: today(), data }); afterSave(r, () => router.replace('/health/workouts' as any)); })}>{t('Save this plan')}</Btn></Two>}>{a.note}
+    {plan.because.length > 0 && <Note title={t('Why this plan')}>{plan.because.map((x: string) => BECAUSE()[x]).join(' ')}</Note>}
+    {made.from === 'ai' && <Small>{t('Written by AI and checked by Lifeora’s safety rules. Take out anything that does not suit you.')}</Small>}{made.asked.ai && made.from === 'library' && <><Note title={t('This workout was already in the library')}>{t('So this did not use your AI plan.')}</Note>{ai?.workout.left > 0 && <Btn kind="line" busy={m.busy} onPress={() => ask({ ai: true, fresh: true })}>{t('Ask the AI for a new workout')}</Btn>}{m.note}</>}
+    <Field label={t('Name')} value={plan.title} onChange={(v) => edit({ title: v })} maxLength={120} /><Label>{t('Days')}</Label><Chips many options={DAY_NAMES().map((l, i) => ({ v: String(i + 1), l }))} value={plan.days.map(String)} onChange={(v) => edit({ days: v.map(Number).sort() })} /><TimeField label={t('Time')} value={plan.at} onChange={(v) => v && edit({ at: v })} />
+    <H>{t('Each day')}</H><Card>{plan.steps.map((x: any, n: number) => <Row key={`${n}${x.text}`} title={x.text} sub={t('{m} min', { m: x.minutes })} right={t('Remove')} onPress={() => edit({ steps: plan.steps.filter((_: any, i: number) => i !== n) })} />)}</Card><Card><Toggle title={t('Remind me')} on={plan.alarm !== false} onChange={(v) => edit({ alarm: v })} /></Card>{made.draft && <ShareToggle on={share} set={setShare} workout />}
+    <Note title={t('Stop if it hurts')}>{t('Stop and get help if you have chest pain, dizziness or trouble breathing.')}</Note></Screen>;
+  return <Screen title={t('Plan my workouts')} backTo="/health/workouts" foot={<>{ai?.ready && ai.workout.left > 0 && <Btn icon="zap" busy={m.busy && m.ai} disabled={off} onPress={() => ask({ ai: true })}>{t('Make my plan with AI')}</Btn>}<Btn kind={ai?.ready && ai.workout.left > 0 ? 'line' : 'main'} busy={m.busy && !m.ai} disabled={off} onPress={() => ask({})}>{t('Make it without AI')}</Btn></>}>{m.note}{m.busy && m.ai && <Small>{t('This can take up to a minute.')}</Small>}{ai?.ready ? <LimitNote kind="workout" x={ai.workout} owner={ai.owner} /> : <AiOff lib={ai} />}
+    <Label>{t('How active are you now?')}</Label><Chips options={[{ v: 'new', l: t('Just starting') }, { v: 'some', l: t('Sometimes active') }, { v: 'fit', l: t('Often active') }]} value={f.level} onChange={(v) => put({ level: v })} />
+    <Label>{t('What do you want most?')}</Label><Chips options={[{ v: 'active', l: t('Keep active') }, { v: 'strong', l: t('Get stronger') }, { v: 'bendy', l: t('Stretch and relax') }]} value={f.aim} onChange={(v) => put({ aim: v })} />
+    <Label>{t('Where?')}</Label><Chips options={[{ v: 'home', l: t('At home') }, { v: 'outside', l: t('Outside') }, { v: 'gym', l: t('At a gym') }]} value={f.place} onChange={(v) => put({ place: v })} />
+    <Label>{t('Days a week')}</Label><Chips options={['2', '3', '4', '5']} value={f.days} onChange={(v) => put({ days: v })} /><Label>{t('Minutes each time')}</Label><Chips options={['15', '30', '45']} value={f.minutes} onChange={(v) => put({ minutes: v })} />
+    <Label>{t('Anything sore?')}</Label><Chips many options={[{ v: 'knees', l: t('Knees') }, { v: 'back', l: t('Lower back') }, { v: 'shoulders', l: t('Shoulders') }]} value={f.sore} onChange={(v) => put({ sore: v })} />
+    <Label>{t('Do you have a heart problem, chest pain, dizziness, a recent operation, or are you pregnant or recovering from birth?')}</Label><Chips options={[{ v: 'no', l: t('No') }, { v: 'yes', l: t('Yes') }]} value={f.unwell} onChange={(v) => put({ unwell: v })} />
+    {f.unwell === 'yes' && <Note bad title={t('Ask your doctor first')}>{t('A doctor or midwife can tell you which exercise is safe for you. You can then write their plan in Workouts.')}</Note>}
+    <Small>{t('Lifeora also looks at your work and usual times. The AI gets only your answers above, never your health records. These are general ideas for healthy adults, not treatment.')}</Small></Screen>;
+}

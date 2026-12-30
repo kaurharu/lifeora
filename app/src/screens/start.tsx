@@ -41,10 +41,13 @@ const KINDS = () => [{ v: 'job', l: t('Job') }, { v: 'business', l: t('Business'
 export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const STEPS = ['language', 'modules', 'you', 'work', 'family'] as const;
 
+const MONEY: Record<string, string> = { IN: 'INR', AU: 'AUD', US: 'USD', GB: 'GBP', CA: 'CAD', NZ: 'NZD', AE: 'AED' };
+/** A new person starts with the country this device is in, so emergency numbers and money fit from the first day. */
+const place = (me: any, one: boolean) => { const country = one || me.setupDoneAt ? me.country : countryOf(deviceZone()); return { country, currency: country === me.country ? me.currency : MONEY[country] ?? me.currency }; };
 /** One question screen at a time, all of them optional after language and country. Also used from Profile to change one part. */
 export function Setup() {
   const { step = 'language', one } = useLocalSearchParams<{ step: (typeof STEPS)[number]; one?: string }>(), me = useStore((s) => s.me), a = useAct();
-  const [f, setF] = useState<any>({ language: me.language, country: me.country, currency: me.currency, modules: me.modules, name: me.name ?? '', style: me.style, diet: me.diet, avoid: me.avoidFoods.join(', '), wakeAt: me.wakeAt, sleepAt: me.sleepAt, work: me.work ?? {}, family: me.family ?? {} });
+  const [f, setF] = useState<any>({ language: me.language, ...place(me, !!one), modules: me.modules, name: me.name ?? '', style: me.style, diet: me.diet, avoid: me.avoidFoods.join(', '), wakeAt: me.wakeAt, sleepAt: me.sleepAt, work: me.work ?? {}, family: me.family ?? {} });
   const put = (p: object) => setF((o: any) => ({ ...o, ...p })), work = (p: object) => put({ work: { ...f.work, ...p } }), family = (p: object) => put({ family: { ...f.family, ...p } });
   const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean), i = STEPS.indexOf(step), kinds: string[] = f.work.kinds ?? [];
   const next = () => (one ? router.back() : i < STEPS.length - 1 ? router.push(`/setup/${STEPS[i + 1]}` as any) : router.replace('/setup/split' as any));
@@ -54,7 +57,7 @@ export function Setup() {
   const title = { language: t('Language and currency'), modules: t('What should Lifeora help with?'), you: t('About you'), work: t('Your work'), family: t('Your home and family') }[step];
   return <Screen title={title} backTo={one ? '/profile' : i > 0 ? `/setup/${STEPS[i - 1]}` : undefined} foot={foot}>{a.note}
     {step === 'language' && <><H>{t('App language')}</H><Chips options={[{ v: 'en', l: 'English' }, { v: 'hi', l: 'हिन्दी' }]} value={f.language} onChange={(v) => { put({ language: v }); void patchMe({ language: v }).catch(() => {}); }} />
-      <H>{t('Country and currency')}</H><Label>{t('Country')}</Label><Chips options={COUNTRIES()} value={f.country} onChange={(v) => put({ country: v, currency: ({ IN: 'INR', AU: 'AUD', US: 'USD', GB: 'GBP', CA: 'CAD', NZ: 'NZD', AE: 'AED' } as any)[v] })} />
+      <H>{t('Country and currency')}</H><Label>{t('Country')}</Label><Chips options={COUNTRIES()} value={f.country} onChange={(v) => put({ country: v, currency: MONEY[v] })} />
       <Small>{t('Used for emergency numbers and dates.')}</Small><Label>{t('Currency')}</Label><Chips options={CURRENCIES} value={f.currency} onChange={(v) => put({ currency: v })} /><Small>{t('Used for prices, bills, budgets and shared expenses.')}</Small><Note>{t('You can change all of these later in Profile.')}</Note></>}
     {step === 'modules' && <><P>{t('Pick what you need now. You can change this at any time.')}</P><Card>{MODULE_ROWS().map(([k, l, d]) => <Toggle key={k} title={l} sub={d} on={f.modules.includes(k)} onChange={(v) => put({ modules: v ? [...f.modules, k] : f.modules.filter((x: string) => x !== k) })} />)}</Card></>}
     {step === 'you' && <><Field label={t('Name')} value={f.name} onChange={(v) => put({ name: v })} autoComplete="name" /><Label>{t('How should Lifeora talk to you?')}</Label><Chips options={[{ v: 'friendly', l: t('Friendly') }, { v: 'formal', l: t('Formal') }, { v: 'brief', l: t('Brief') }]} value={f.style} onChange={(v) => put({ style: v })} />

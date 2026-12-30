@@ -1,1 +1,1 @@
-export { Ask as default } from '@/screens/profile';
+export { Ask as default } from '@/screens/assistant';

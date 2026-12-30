@@ -11,7 +11,25 @@ Designed by Harinder Kaur.
 | `packages/shared` | Rules used by both: splitting money, sleep, scores, safety |
 | `db/migrations` | The database tables and privacy rules |
 
-The assistant and every other AI feature are not built. They wait for approval, one at a time.
+## The AI assistant
+
+It is off until you turn it on. Without it, meal and workout plans come from the library and fixed rules.
+
+1. If there is no `.env` file yet, run `cp .env.example .env`. On your own computer, only the assistant lines in it are used.
+2. Make an account at [platform.openai.com](https://platform.openai.com), add US$5 of credit, and turn **auto recharge off**.
+3. Make an API key there. Put it in `.env` after `OPENAI_API_KEY=`. Never put it in the code, on GitHub or in a chat.
+4. Run `npm run test:ai`. It asks the real AI 100 made-up questions, and for a few recipes, plans and suggestions, and writes `ai-test-report.md`. It stops by itself if it has spent US$1.
+5. When you are happy with the results, set `ASSISTANT=on` in `.env` and run `npm start`.
+
+Until you change it, each person has 5 chat messages a day, 1 AI meal plan and 1 AI workout plan a week, 2 certificate suggestions a month, and 2 course, skill or hobby suggestions a month. Everyone together can spend US$2.50 a month. At that limit the AI rests until the next month, and the rest of Lifeora keeps working.
+
+**Owner page:** put the email or phone number you sign in with in `.env` after `OWNER_SIGN_IN=`. Write a phone number with its country, for example `+61412345678`. Then open **More > Owner page** to change these limits for everyone or for one person, and the contact details people see when they reach a limit.
+
+**The library:** recipes and workouts that the AI writes and a person chooses are kept for everyone, without names, unless that person keeps them private. Lifeora looks there first, which is free, and checks each one again for the next person. The library works when the AI is off. The code is in `server/src/library.controller.ts` and `server/src/plans.controller.ts`.
+
+`ASSISTANT_SERVICE` can also be `gemini` or `claude`. A change of service asks everyone for permission again.
+
+The assistant never gets journals or group chats. Health and money are used only if a person turns each one on.
 
 ## Try it on your computer
 

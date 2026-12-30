@@ -20,7 +20,7 @@ export function startSending(db: Db, push: PushSender, files: FileStore, alone =
     while (!stopped) {
       let wait = 15_000;
       try {
-        if (Date.now() - refilled >= (alone || changed ? TEN_MINUTES : HOUR)) { changed = false; await refill(db); await sweepFiles(db, files); refilled = Date.now(); }
+        if (Date.now() - refilled >= (alone || changed ? TEN_MINUTES : HOUR)) { changed = false; await refill(db); await db.worker((t) => t.run('select app.sweep_assistant()')); await sweepFiles(db, files); refilled = Date.now(); }
         await deliver(db, push);
         if (!alone) {
           const next = (await db.worker((t) => t.one("select min(fire_at) as at from alert where state = 'waiting'")))?.at as Date | null;

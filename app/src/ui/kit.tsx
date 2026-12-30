@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router, usePathname } from 'expo-router';
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, type StyleProp, Switch, Text, TextInput, type TextInputProps, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, type StyleProp, Switch, Text, TextInput, type TextInputProps, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t, useLang, why, whyField } from '@/lib/i18n';
@@ -39,7 +39,7 @@ function Tabs({ side }: { side?: boolean }) {
 }
 export const Logo = ({ size }: { size: number }) => <Image source={require('../../assets/logo.png')} accessibilityLabel="Lifeora" style={{ width: size, height: size, borderRadius: size * 0.23 }} />;
 
-export function Screen({ title, tab, backTo, action, foot, children }: Kids & { title: string; tab?: boolean; backTo?: string; action?: { label: string; onPress: () => void }; foot?: ReactNode }) {
+export function Screen({ title, tab, backTo, action, foot, scroller, children }: Kids & { scroller?: React.Ref<ScrollViewInstance>; title: string; tab?: boolean; backTo?: string; action?: { label: string; onPress: () => void }; foot?: ReactNode }) {
   const inset = useSafeAreaInsets(), wide = useWindowDimensions().width >= 900, online = useStore((s) => s.online), waiting = useStore((s) => s.queue.length), signedIn = useStore((s) => !!s.token && !!s.me?.setupDoneAt);
   return <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
     {wide && signedIn && <Tabs side />}
@@ -50,7 +50,7 @@ export function Screen({ title, tab, backTo, action, foot, children }: Kids & { 
         <P size={22} w={700} heading style={{ flex: 1 }}>{title}</P>
         {action && <Pressable accessibilityRole="button" onPress={action.onPress} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}><P w={600} c={C.accent}>{action.label}</P></Pressable>}
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 28, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
+      <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 28, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
         {signedIn && (!online || waiting > 0) && <Note title={online ? t('Sending your changes') : t('You are offline')}>{t('Changes are saved on this phone and will be sent when you reconnect.')}</Note>}
         {children}
       </ScrollView>

@@ -17,7 +17,7 @@ export const useStore = <T,>(pick: (s: State) => T): T => useSyncExternalStore((
 
 const cache = new Map<string, any>();
 /** Private details are never written to the phone's ordinary storage. They are read from the server each time. */
-const PRIVATE = /^\/(records|daily|children|shares|score|sleep-plan|pregnancy|receipts|chat|points|journal)|\/chat/;
+const PRIVATE = /^\/(records|daily|children|shares|score|sleep-plan|pregnancy|receipts|chat|points|journal|assistant|memories|plans|library|owner)|\/chat/;
 const isPrivate = (p: string) => PRIVATE.test(p);
 
 export async function api<T = any>(method: Method, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
@@ -90,7 +90,7 @@ export function useGet<T = any>(path: string | null) {
 
 export async function loadMe() { const me = await api('GET', '/me'); set({ me, home: me.households.some((h: any) => h.id === s.home) ? s.home : me.households[0]?.id ?? null }); void box.set('lifeora:me', me); return me; }
 export async function patchMe(p: object) { const me = await api('PATCH', '/me', p); set({ me }); void box.set('lifeora:me', me); refresh(); return me; }
-export async function agree(category: string, granted = true) { const me = await api('POST', '/me/consents', { category, granted, wordingVersion: '2026-12' }); set({ me }); refresh(); return me; }
+export async function agree(category: string, granted = true, wordingVersion = '2026-12') { const me = await api('POST', '/me/consents', { category, granted, wordingVersion }); set({ me }); refresh(); return me; }
 export const hasAgreed = (me: any, c: string) => !!me?.consents.find((x: any) => x.category === c)?.granted;
 export const pickHome = (home: string | null) => { set({ home }); void box.set('lifeora:home', home); };
 export const unlock = () => set({ unlocked: Date.now() });

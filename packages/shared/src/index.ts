@@ -11,3 +11,6 @@ export * from './wellbeing.js';
 export * from './contact.js';
 export * from './journal.js';
 export * from './ready.js';
+export * from './assistant.js';
+export * from './plans.js';
+export * from './library.js';

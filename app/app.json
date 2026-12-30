@@ -7,8 +7,7 @@
     },
     "android": {
       "package": "app.lifeora.mobile", "adaptiveIcon": { "backgroundColor": "#FFFFFF", "foregroundImage": "./assets/adaptive.png" }, "allowBackup": false,
-      "permissions": ["android.permission.health.READ_STEPS", "android.permission.health.READ_SLEEP", "android.permission.SCHEDULE_EXACT_ALARM", "android.permission.PACKAGE_USAGE_STATS"],
-      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+      "permissions": ["android.permission.health.READ_STEPS", "android.permission.health.READ_SLEEP", "android.permission.SCHEDULE_EXACT_ALARM", "android.permission.PACKAGE_USAGE_STATS"]
     },
     "web": { "output": "single", "favicon": "./assets/favicon.png", "name": "Lifeora", "themeColor": "#6558C9", "backgroundColor": "#F7F6FC" },
     "plugins": [
@@ -16,7 +15,8 @@
       ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
       ["expo-notifications", { "color": "#6558C9" }],
       ["expo-local-authentication", { "faceIDPermission": "Unlock your private sections." }],
-      ["expo-image-picker", { "cameraPermission": "Take a photo of a receipt or for your journal.", "photosPermission": "Choose a photo of a receipt or for your journal.", "microphonePermission": false }],
+      ["expo-image-picker", { "cameraPermission": "Take a photo of a receipt or for your journal.", "photosPermission": "Choose a photo of a receipt or for your journal.", "microphonePermission": "Lifeora listens only when you talk to your assistant." }],
+      ["expo-speech-recognition", { "microphonePermission": "Lifeora listens only when you talk to your assistant.", "speechRecognitionPermission": "Turns what you say to your assistant into words." }],
       ["expo-splash-screen", { "backgroundColor": "#F7F6FC", "image": "./assets/logo.png", "imageWidth": 120 }]
     ],
     "experiments": { "typedRoutes": false, "reactCompiler": true }

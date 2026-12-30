@@ -5,3 +5,4 @@ dist/
 *.log
 .data/
 app/expo-env.d.ts
+ai-test-report.md

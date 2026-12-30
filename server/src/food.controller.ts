@@ -88,7 +88,7 @@ export class FoodController {
       return { hidden, recipes: out };
     });
   }
-  private async rules(t: Tx, me: string, eaters?: string[]) { return t.all<{ diet: Diet | null; avoidFoods: string[] }>('select * from app.food_rules($1)', eaters?.length ? eaters : [me]); }
+  async rules(t: Tx, me: string, eaters?: string[]) { return t.all<{ diet: Diet | null; avoidFoods: string[] }>('select * from app.food_rules($1)', eaters?.length ? eaters : [me]); }
   private problem(r: Row, rules: { diet: Diet | null; avoidFoods: string[] }[]): string | null {
     const names = [r.title, ...r.ingredients.map((i: Ingredient) => i.name)];
     for (const p of rules) { if (!suitsDiet(r.diet, p.diet)) return 'diet'; for (const n of names) if (unsafeFor(n, p.avoidFoods)) return 'avoid'; }

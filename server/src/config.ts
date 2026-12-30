@@ -17,5 +17,17 @@ export const config = {
   sendHere: process.env.WORKER !== 'separate',
   /** 32 bytes in base64. Encrypts health, pregnancy and children's details before they reach the database. */
   sealKey: need('SEAL_KEY', Buffer.alloc(32, 7).toString('base64')),
+  /** The email or phone number the owner of this Lifeora signs in with. Only that person sees the owner page. */
+  owner: (process.env.OWNER_SIGN_IN ?? '').trim().replace(/^\+?[\d ()-]+$/, (x) => x.replace(/[ ()-]/g, '')), ownerName: process.env.OWNER_NAME || 'Harinder', /** Shown to people who reach a limit. The owner page can change it. */ ownerContact: process.env.OWNER_CONTACT ?? 'er.harinder.kaur.dhot@gmail.com',
   webOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:8081',
+  /** The AI assistant is off unless ASSISTANT=on and there is a key for the chosen service. */
+  assistant: {
+    on: process.env.ASSISTANT === 'on', service: (['gemini', 'claude'].includes(process.env.ASSISTANT_SERVICE ?? '') ? process.env.ASSISTANT_SERVICE : 'openai') as 'gemini' | 'openai' | 'claude', model: process.env.ASSISTANT_MODEL ?? '',
+    /** "free" is Google's free tier, which must not receive personal information. Set "paid" only when billing is on. */
+    plan: (process.env.ASSISTANT_SERVICE !== 'gemini' || process.env.ASSISTANT_PLAN === 'paid' ? 'paid' : 'free') as 'free' | 'paid',
+    geminiKey: process.env.GEMINI_API_KEY ?? '', claudeKey: process.env.ANTHROPIC_API_KEY ?? '', openaiKey: process.env.OPENAI_API_KEY ?? '',
+    /** The most the AI may cost for everyone together in a month, in US dollars. */
+    monthly: Number(process.env.ASSISTANT_MONTHLY_USD ?? 2.5), /** Parts not in use. "ideas" is off to save money, because meals, recipes and workouts have their own screens. */
+    off: (process.env.ASSISTANT_OFF ?? 'ideas').split(',').map((x) => x.trim()).filter(Boolean),
+  },
 };

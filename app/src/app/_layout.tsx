@@ -4,18 +4,21 @@ import { NotoSansDevanagari_700Bold } from '@expo-google-fonts/noto-sans-devanag
 import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
 import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
+import Feather from '@expo/vector-icons/Feather';
 import { useFonts } from 'expo-font';
 import { router, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Pressable, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { t, useLang } from '@/lib/i18n';
 import { usePhone } from '@/lib/phone';
 import { usePush } from '@/lib/push';
 import { loadMe, signOut, start, useChanges, useStore } from '@/lib/store';
+import { useHey } from '@/lib/voice';
 import { Welcome } from '@/screens/start';
-import { Btn, Empty, Screen, useAct } from '@/ui/kit';
+import { Btn, Empty, P, Screen, useAct } from '@/ui/kit';
 import { C } from '@/ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -27,11 +30,12 @@ function Waiting() {
 }
 
 function Main() {
-  const path = usePathname(), setUp = useStore((s) => !!s.me?.setupDoneAt), lang = useLang();
+  const path = usePathname(), setUp = useStore((s) => !!s.me?.setupDoneAt), lang = useLang(), name = useStore((s) => s.me?.assistantName ?? 'Lifeora');
   useChanges(); usePush(); usePhone();
+  const hey = useStore((s) => !!s.me?.hey && !!s.me?.setupDoneAt && s.me.consents.some((c: any) => c.category === 'assistant' && c.granted)), ear = useHey(hey && !/^\/(ask|assistant|setup|help)/.test(path), lang === 'hi' ? 'hi-IN' : 'en-IN', (say) => router.navigate(`/ask?hey=${Date.now()}${say ? `&say=${encodeURIComponent(say)}` : ''}` as any));
   const asks = !setUp && !/^\/(setup|join|homes)/.test(path);
   useEffect(() => { if (asks) router.replace('/setup/language' as any); }, [asks]);
-  return <Stack key={lang} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />;
+  return <View style={{ flex: 1 }}><Stack key={lang} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />{ear.on && <Pressable accessibilityRole="button" onPress={() => router.navigate('/assistant' as any)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, backgroundColor: C.tint, borderTopWidth: 1, borderColor: C.line }}><Feather aria-hidden name="mic" size={16} color={C.accent} /><P size={13} w={600}>{t('Microphone on: waiting for “Hey {name}”', { name })}</P></Pressable>}</View>;
 }
 
 export default function Root() {
