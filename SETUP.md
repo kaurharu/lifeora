@@ -18,21 +18,12 @@ The assistant and every other AI feature are not built. They wait for approval, 
 You need [Node.js 22.9 or newer](https://nodejs.org) and [Docker Desktop](https://www.docker.com/products/docker-desktop/). In the VS Code terminal, in this folder:
 
 ```bash
-npm install
-docker compose up -d
-npm run db:migrate
-npm run dev:server
+npm start
 ```
 
-Leave that running. Open a second terminal:
+That one command starts the database, the server and the app, and opens Lifeora in your browser on a Mac. It asks no questions. It installs what is new, stops older copies of Lifeora that are still running, and takes another port if one is in use.
 
-```bash
-npm run dev:app
-```
-
-Open http://localhost:8081. Sign in with any email address. Nothing is emailed: the 6-digit code is printed in the first terminal.
-
-The server also sends reminders and lowers the score for missed tasks, so nothing else needs to run.
+Sign in with any phone number or email address. Nothing is sent: the 6-digit code appears in the same terminal. To stop Lifeora, press Ctrl and C there.
 
 ## Run the tests
 
