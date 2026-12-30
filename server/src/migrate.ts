@@ -6,7 +6,8 @@ import { config } from './config.js';
 const DIR = fileURLToPath(new URL('../../../db/migrations/', import.meta.url));
 
 export async function migrate(url = config.databaseUrl): Promise<string[]> {
-  const c = new pg.Client({ connectionString: url });
+  // Changes to the tables need Neon's direct address, not the pooled one.
+  const c = new pg.Client({ connectionString: url.replace('-pooler.', '.') });
   await c.connect();
   const ran: string[] = [];
   try {

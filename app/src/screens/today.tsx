@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform } from 'react-native';
-import { showMoney } from '@lifeora/shared';
+import { READY, type ReadyArea, showMoney } from '@lifeora/shared';
 import { date, DAY_NAMES, full, hours, moment, now, plus, range, time, today, when, zone } from '@/lib/dates';
 import { lang, t } from '@/lib/i18n';
 import { api, hasAgreed, newId, patchMe, save, show, useGet, useStore } from '@/lib/store';
@@ -33,8 +33,8 @@ export function Today() {
     {items.length > 0 && <><H>{t('Your day')}</H><Card>{items.map((i: any) => <Row key={i.id + i.day} title={i.title} sub={itemSub(i)} right={i.priority === 'high' ? t('High') : null} done={i.done} onDone={i.kind === 'event' ? undefined : (v) => a.add(() => markTask(i, v, path))} onPress={() => go(`/task/${i.id}?day=${i.day}`)} />)}</Card></>}
     {mine.length > 0 && <><H>{t('At home')}</H><Card>{mine.map((j: any) => <Row key={j.id} title={j.title + (j.stepName ? `: ${stepName(j.stepName)}` : '')} sub={when(j.dueAt)} right={t('Your turn')} done={!!j.doneAt} onDone={(v) => a.add(() => markJob(j, v))} />)}</Card></>}
     {(due.length > 0 || soon.length > 0) && <Card>{due.map((b: any) => <Row key={b.id + b.dueOn} icon="credit-card" title={b.title} sub={t('Due {date}', { date: date(b.dueOn) })} right={b.amount ? showMoney(b.amount, b.currency, lang()) : null} onPress={() => go('/money/bills')} />)}{soon.length > 0 && <Row icon="clock" title={t('Use soon: {names}', { names: soon.slice(0, 3).map((p) => p.name).join(', ') })} sub={t('See recipes that use them')} onPress={() => go('/food/recipes')} />}</Card>}
-    <Card><Row icon="award" title={t('Lifeora score')} sub={t('One up for each thing done on its day')} right={String(points.data?.score ?? 0)} strong onPress={() => go('/score')} />{has('health') && <Row icon="moon" title={t('How was your day?')} sub={t('Sleep, steps and screen time')} onPress={() => go('/health')} />}</Card>
-    <Two><Btn icon="plus" onPress={() => go('/task/edit')}>{t('Add')}</Btn><Btn kind="line" onPress={() => go('/week')}>{t('Week summary')}</Btn></Two>
+    <Card><Row icon="award" title={t('Lifeora score')} sub={t('One up for each thing done on its day')} right={String(points.data?.score ?? 0)} strong onPress={() => go('/score')} />{has('journal') && <Row icon="book-open" title={t('Write in your journal')} sub={t('A private page and a picture each day')} onPress={() => go(`/journal/${day}`)} />}{has('health') && <Row icon="moon" title={t('How was your day?')} sub={t('Sleep, steps and screen time')} onPress={() => go('/health')} />}</Card>
+    <Btn kind="line" icon="zap" onPress={() => go('/task/ready')}>{t('Ready-made tasks')}</Btn><Two><Btn icon="plus" onPress={() => go('/task/edit')}>{t('Add')}</Btn><Btn kind="line" onPress={() => go('/week')}>{t('Week summary')}</Btn></Two>
   </Screen>;
 }
 const WeatherRow = ({ w }: { w: any }) => { const d = w.drying?.[0], rain = w.hours?.find((h: any) => h.rainChance >= 50 && h.at >= now().toFormat("yyyy-MM-dd'T'HH") && h.at <= now().plus({ hours: 12 }).toFormat("yyyy-MM-dd'T'HH:mm")); return <Card><Row icon={rain ? 'cloud-rain' : 'sun'} title={rain ? t('Rain likely from {time}, {n}°', { time: time(rain.at), n: Math.round(w.now.temp) }) : t('Dry for now, {n}°', { n: Math.round(w.now.temp) })} sub={d ? t('Good time to dry laundry: {from} to {to}', { from: time(d.from), to: time(d.to) }) : null} onPress={() => go('/weather')} /></Card>; };
@@ -58,7 +58,7 @@ export function Plan() {
     <Chips options={[-1, 0, 1, 2, 3, 4].map((n) => ({ v: plus(today(), n), l: date(plus(today(), n)) }))} value={day} onChange={setDay} /><DateField label={t('Go to date')} value={day} onChange={(v) => v && setDay(v)} /><Wait of={plan} />{a.note}
     {days.map((d) => { const list = (plan.data?.items ?? []).filter((i: any) => i.day === d || date(i.startsAt) === date(d)); return (mode === 'day' || list.length > 0) && <DayList key={d} day={d} list={list} path={path} act={a} />; })}
     {undated.length > 0 && <><H>{t('No time set')}</H><Card>{undated.map((i: any) => <Row key={i.id} title={i.title} done={i.done} onDone={(v) => a.add(() => markTask(i, v, path))} onPress={() => go(`/task/${i.id}`)} />)}</Card></>}
-    <Btn icon="plus" onPress={() => go(`/task/edit?on=${day}`)}>{t('Add to plan')}</Btn></Screen>;
+    <Btn icon="plus" onPress={() => go(`/task/edit?on=${day}`)}>{t('Add to plan')}</Btn><Btn kind="line" icon="zap" onPress={() => go(`/task/ready?on=${day}`)}>{t('Ready-made tasks')}</Btn></Screen>;
 }
 const DayList = ({ day, list, path, act }: { day: string; list: any[]; path: string; act: ReturnType<typeof useAct> }) => <><H>{full(day)}</H>{list.length ? <Card>{list.map((i) => <Row key={i.id + i.day} title={i.title} sub={itemSub(i)} done={i.done} onDone={i.kind === 'event' ? undefined : (v) => act.add(() => markTask(i, v, path))} onPress={() => go(`/task/${i.id}?day=${i.day}`)} />)}</Card> : <P c={C_MUTED}>{t('Nothing planned.')}</P>}</>;
 const C_MUTED = '#5E5C75';
@@ -69,6 +69,20 @@ export function RepeatPick({ value, onChange }: { value: any; onChange: (v: any)
   return <><Label>{t('Repeat')}</Label><Chips options={REPEATS()} value={value?.freq ?? ''} onChange={(v) => onChange(v ? { freq: v } : null)} />
     {value?.freq === 'week' && <><Label>{t('On these days')}</Label><Chips many options={DAY_NAMES().map((l, n) => ({ v: String(n + 1), l }))} value={(value.days ?? []).map(String)} onChange={(v) => onChange({ ...value, days: v.length ? v.map(Number).sort() : undefined })} /></>}
     {value && <Chips options={[1, 2, 3, 6].map((n) => ({ v: String(n), l: n === 1 ? t('Every time') : t('Every {n}', { n }) }))} value={String(value.every ?? 1)} onChange={(v) => onChange({ ...value, every: Number(v) })} />}</>;
+}
+const readyName = (x: string) => t(x);
+/** One tap adds a common task to the day. A second tap takes it off again. */
+export function ReadyTasks() {
+  const my = useStore((s) => s.me.id), { on } = useLocalSearchParams<{ on?: string }>(), [day, setDay] = useState(on ?? today()), [area, setArea] = useState<ReadyArea>('home'), path = planPath(day), plan = useGet(path), a = useAct();
+  const there = (name: string) => (plan.data?.items ?? []).find((i: any) => i.title === name && i.area === area && i.ownerId === my);
+  const flip = (name: string, old: any) => a.run(async () => {
+    if (old) { await save('DELETE', `/tasks/${old.id}`); return; }
+    await save('PUT', `/tasks/${newId()}`, { kind: 'task', title: name, notes: '', place: '', area, priority: 'medium', startsAt: moment(day, '00:00'), endsAt: null, allDay: true, timeZone: zone(), repeat: null, isProtected: false, outdoor: false, householdId: null, reminders: [] });
+  });
+  return <Screen title={t('Ready-made tasks')} backTo="/plan" foot={<Btn onPress={() => router.back()}>{t('Finished')}</Btn>}><P>{t('Tap one to add it to your day. Tap again to take it off.')}</P>
+    <Chips options={[0, 1, 2].map((n) => ({ v: plus(today(), n), l: date(plus(today(), n)) }))} value={day} onChange={setDay} /><Seg options={[{ v: 'work', l: t('Work') }, { v: 'home', l: t('Home') }, { v: 'personal', l: t('Personal') }]} value={area} onChange={(v) => setArea(v as ReadyArea)} />{a.note}<Wait of={plan} />
+    {plan.data && <Card>{READY[area].map((x) => { const name = readyName(x), old = there(name); return <Row key={x} icon={old ? 'check-circle' : 'plus-circle'} title={name} strong={!!old} right={old ? (old.done ? t('Done') : t('Added')) : null} onPress={() => { if (old && (old.done || old.repeat || !old.allDay || old.notes)) go(`/task/${old.id}?day=${old.day}`); else if (!a.busy) flip(name, old); }} />; })}</Card>}
+    <Btn kind="line" icon="edit-2" onPress={() => go(`/task/edit?on=${day}`)}>{t('Write my own task')}</Btn></Screen>;
 }
 export function TaskEdit() {
   const { id, on } = useLocalSearchParams<{ id?: string; on?: string }>(), old = useGet(id ? `/tasks/${id}` : null);
@@ -90,6 +104,7 @@ function TaskForm({ old, on }: { old?: any; on?: string }) {
     {clash && <><Note bad title={t('This overlaps')}>{clash.clashes.map((c: any) => `${c.title}, ${when(c.startsAt)}`).join('\n')}</Note>{clash.free.length > 0 && <><H>{t('Free times that fit')}</H><Card>{clash.free.map((s: any, n: number) => { const x = s.from, y = s.to, p = (d: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: z }).format(new Date(d)); return <Row key={n} title={when(x)} onPress={() => { put({ day: new Intl.DateTimeFormat('en-CA', { timeZone: z }).format(new Date(x)), from: p(x), to: p(y) }); }} />; })}</Card></>}</>}
     <Seg options={[{ v: 'task', l: t('Task') }, { v: 'event', l: t('Event') }, { v: 'reminder', l: t('Reminder') }]} value={f.kind} onChange={(v) => put({ kind: v })} /><Field label={t('What needs doing?')} value={f.title} onChange={(v) => put({ title: v })} autoFocus={!old} />
     <Chips options={[{ v: 'work', l: t('Work') }, { v: 'home', l: t('Home') }, { v: 'personal', l: t('Personal') }]} value={f.area} onChange={(v) => put({ area: v })} />
+    {!old && f.kind === 'task' && <><Label>{t('Or pick one')}</Label><Chips options={READY[f.area as ReadyArea].map((x) => ({ v: readyName(x), l: readyName(x) }))} value={f.title} onChange={(v) => put({ title: v })} /></>}
     <DateField optional label={f.kind === 'task' ? t('Due') : t('Date')} value={f.day} onChange={(v) => put({ day: v })} />{!!f.day && <Two><TimeField optional label={t('Time')} value={f.from} onChange={(v) => put({ from: v })} /><TimeField optional label={t('Until')} value={f.to} onChange={(v) => put({ to: v })} /></Two>}
     {f.kind === 'task' && <><Label>{t('Priority')}</Label><Chips options={[{ v: 'low', l: t('Low') }, { v: 'medium', l: t('Medium') }, { v: 'high', l: t('High') }]} value={f.priority} onChange={(v) => put({ priority: v })} /></>}
     {!!f.day && <><RepeatPick value={f.repeat} onChange={(v) => put({ repeat: v })} /><Label>{t('Remind me')}</Label><Chips many options={[['0', t('At the time')], ['10', t('10 min before')], ['30', t('30 min before')], ['60', t('1 hour before')], ['1440', t('1 day before')]].map(([v, l]) => ({ v: v!, l: l! }))} value={f.remind} onChange={(v) => put({ remind: v })} />

@@ -3,4 +3,5 @@ dist/
 .expo/
 .env
 *.log
+.data/
 app/expo-env.d.ts

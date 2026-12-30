@@ -7,7 +7,7 @@ Designed by Harinder Kaur.
 | Folder | What it holds |
 |---|---|
 | `app` | The app for web, Android and iPhone (Expo, React Native) |
-| `server` | The server (NestJS) and the worker that sends reminders |
+| `server` | The server (NestJS). It also sends reminders |
 | `packages/shared` | Rules used by both: splitting money, sleep, scores, safety |
 | `db/migrations` | The database tables and privacy rules |
 
@@ -32,7 +32,7 @@ npm run dev:app
 
 Open http://localhost:8081. Sign in with any email address. Nothing is emailed: the 6-digit code is printed in the first terminal.
 
-To see reminders and the score going down for missed tasks, open a third terminal and run `npm run dev:worker`.
+The server also sends reminders and lowers the score for missed tasks, so nothing else needs to run.
 
 ## Run the tests
 
@@ -53,9 +53,28 @@ Step counting, screen time and alerts need a real phone and a build made with an
 
 The Android screen time part is in `app/modules/lifeora-usage`. It has not been compiled yet, so the first Android build is its first test.
 
+## Put it online: Vercel, Render, Neon and Supabase
+
+| Part | Where | What it holds |
+|---|---|---|
+| Web app | Vercel | The screens |
+| Server and reminders | Render | The code that checks who may see what |
+| Database | Neon | Accounts, plans, money. Health, pregnancy, children's and journal details are encrypted first |
+| Photos and files | Supabase | Journal pictures (encrypted first) and receipts, in one private bucket |
+
+Render has no Australian region, so put all three in **Singapore**. The server asks the database several questions for each screen, and they should be close together. A region cannot be changed later.
+
+1. **Neon:** make a project in Singapore. Choose Connect, turn connection pooling off, and copy the address. This is `DATABASE_URL`.
+2. **Supabase:** make a project in Singapore. Copy the project URL (`SUPABASE_URL`) and, in Settings > API Keys, a secret key (`SUPABASE_SECRET_KEY`). The server makes the private bucket itself.
+3. **Secret for private details:** run `openssl rand -base64 32`. This is `SEAL_KEY`. Keep a copy in a password manager. If it is lost, health, pregnancy, children's and journal details cannot be opened again.
+4. **Render:** choose New > Blueprint, pick this repository, and paste the values. For `WEB_ORIGIN` use the Vercel address, for example `https://lifeora.vercel.app`, with no slash at the end. The tables are made at the first start.
+5. **Vercel:** import this repository and leave the root folder as it is. Add one variable, `EXPO_PUBLIC_API_URL`, with the Render address, for example `https://lifeora-server.onrender.com`. Redeploy after changing it.
+
+Type these values on those websites only. Never put them in the code, on GitHub or in a chat.
+
 ## Before real people use it
 
-- Copy `.env.example` to `.env` on the server and fill in every line.
+
 - Connect a real text message or email sender in `server/src/auth.ts`. Until then, nobody can sign in on a live server. Google and Apple sign-in are not in the app yet.
 - Have a medical professional check `packages/shared/src/safety.ts` (warning words and helplines) and the allergy list in `packages/shared/src/food.ts`. `SAFETY_REVIEWED` stays `false` until then.
 - Have a Hindi speaker read `app/src/lib/hi.ts`.

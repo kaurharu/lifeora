@@ -1,0 +1,21 @@
+# The Lifeora server on Render. In Render choose New > Blueprint and pick this repository.
+services:
+  - type: web
+    name: lifeora-server
+    runtime: node
+    region: singapore        # the closest to Australia and India. It cannot be changed later.
+    plan: free               # sleeps after 15 quiet minutes, so reminders stop. Use 0.5c-512mb ($7 a month) for real people.
+    buildCommand: npm ci --include=dev -w @lifeora/shared -w @lifeora/server && npm run build
+    startCommand: npm run start:hosted -w @lifeora/server
+    healthCheckPath: /health
+    buildFilter:
+      ignoredPaths: ["app/**", "*.md"]
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "22" }
+      - { key: DATABASE_URL, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SECRET_KEY, sync: false }
+      - { key: WEB_ORIGIN, sync: false }
+      - { key: SEAL_KEY, sync: false }      # openssl rand -base64 32. Keep a copy: without it, private details cannot be opened.
+      - { key: AUTH_SECRET, generateValue: true }

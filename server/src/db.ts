@@ -32,6 +32,8 @@ export class Tx {
 
 export class Db {
   readonly pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
+  // A database that pauses closes idle connections. The next request opens a new one.
+  constructor() { this.pool.on('error', (e) => console.error('database connection closed:', e.message)); }
   private async tx<T>(role: string, userId: string | null, fn: (t: Tx) => Promise<T>): Promise<T> {
     const c = await this.pool.connect();
     try {

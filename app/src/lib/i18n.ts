@@ -15,7 +15,7 @@ const ERR: Record<string, string> = {
   conflict: 'This was already saved or belongs somewhere else.', bad_request: 'Something is missing or not right. Check what you typed.', too_many: 'Too many tries. Wait a few minutes.', unavailable: 'That service is not answering. Try again later.',
   code_wrong: 'That code is not right.', code_expired: 'That code has expired. Ask for a new one.', adult_needed: 'Please confirm that you are 18 or older.', consent_needed: 'Please agree to storing this information first.',
   goal_outside_range: 'That goal is outside a healthy range for your height. Please talk to a doctor about the right goal for you.', goal_paused: 'Weight-loss goals are paused during pregnancy and recovery after birth.', unsafe_food: 'This meal contains a food that someone eating it avoids.',
-  not_a_member: 'That person is not in this home or group.', owner_must_transfer: 'You run a home or group. Choose a new owner or delete it first.', invitation_not_found: 'This invitation has ended. Ask for a new one.', invitation_closed: 'This invitation has ended. Ask for a new one.', exchange_closed: 'This swap was already answered.', file_type: 'Please choose a photo or a PDF.',
+  not_a_member: 'That person is not in this home or group.', owner_must_transfer: 'You run a home or group. Choose a new owner or delete it first.', invitation_not_found: 'This invitation has ended. Ask for a new one.', invitation_closed: 'This invitation has ended. Ask for a new one.', exchange_closed: 'This swap was already answered.', file_type: 'Please choose a photo or a PDF.', picture_type: 'Please choose a picture.',
 };
 /** The names people see for the fields that the server can refuse. */
 const FIELD: Record<string, string> = {

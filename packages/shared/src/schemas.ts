@@ -14,7 +14,7 @@ export const Repeat = z.strictObject({
 });
 export type Repeat = z.infer<typeof Repeat>;
 
-export const MODULES = ['plan', 'chores', 'food', 'money', 'split', 'health', 'pregnancy', 'children', 'people'] as const;
+export const MODULES = ['plan', 'chores', 'food', 'money', 'split', 'health', 'pregnancy', 'children', 'people', 'journal'] as const;
 export const CONSENTS = ['health', 'pregnancy', 'money', 'memory', 'email', 'children', 'assistant'] as const;
 export const SHAREABLE = ['food', 'photo'] as const;
 

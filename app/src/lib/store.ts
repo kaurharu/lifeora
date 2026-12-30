@@ -17,7 +17,7 @@ export const useStore = <T,>(pick: (s: State) => T): T => useSyncExternalStore((
 
 const cache = new Map<string, any>();
 /** Private details are never written to the phone's ordinary storage. They are read from the server each time. */
-const PRIVATE = /^\/(records|daily|children|shares|score|sleep-plan|pregnancy|receipts|chat|points)|\/chat/;
+const PRIVATE = /^\/(records|daily|children|shares|score|sleep-plan|pregnancy|receipts|chat|points|journal)|\/chat/;
 const isPrivate = (p: string) => PRIVATE.test(p);
 
 export async function api<T = any>(method: Method, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
@@ -112,7 +112,7 @@ export function useChanges() {
     if (!token) return;
     let seq: number | null = null, stop = false;
     const look = async () => {
-      if (AppState.currentState !== 'active' && Platform.OS !== 'web') return;
+      if (Platform.OS === 'web' ? document.hidden : AppState.currentState !== 'active') return;
       try {
         const r = await api('GET', `/changes${seq === null ? '' : `?since=${seq}`}`); if (stop) return;
         seq = r.seq; if (r.changes.length) { if (r.changes.some((c: any) => c.area === 'household')) await loadMe(); refresh(); }

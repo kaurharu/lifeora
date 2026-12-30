@@ -16,7 +16,7 @@
       ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
       ["expo-notifications", { "color": "#6558C9" }],
       ["expo-local-authentication", { "faceIDPermission": "Unlock your private sections." }],
-      ["expo-image-picker", { "cameraPermission": "Take a photo of a receipt.", "photosPermission": "Choose a photo of a receipt.", "microphonePermission": false }],
+      ["expo-image-picker", { "cameraPermission": "Take a photo of a receipt or for your journal.", "photosPermission": "Choose a photo of a receipt or for your journal.", "microphonePermission": false }],
       ["expo-splash-screen", { "backgroundColor": "#F7F6FC", "image": "./assets/logo.png", "imageWidth": 120 }]
     ],
     "experiments": { "typedRoutes": false, "reactCompiler": true }
