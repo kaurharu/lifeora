@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Put, Req, StreamableFile } from '@nestjs/common';
-import { AskInput, ASSISTANT_PARTS, ASSISTANT_START, AssistantSettings, EmailText, helpFor, MemoryInput, newDose, PAID_ONLY, plain, safetyCheck, secretIn, wordingFor } from '@lifeora/shared';
+import { AskInput, ASSISTANT_PARTS, ASSISTANT_START, AssistantSettings, EmailText, helpFor, languageOf, MemoryInput, newDose, PAID_ONLY, plain, safetyCheck, secretIn, wordingFor } from '@lifeora/shared';
 import { DateTime } from 'luxon';
 import { randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
@@ -120,7 +120,9 @@ export class AssistantController {
 
   private async talk(me: Me, q: { id: string; text: string }, { p, ask, memories, before }: { p: Person; ask: Ask; memories: string[]; before: Row[] }, send: (x: object) => void, signal: AbortSignal) {
     const now = DateTime.now().setZone(p.timeZone), tools = toolsFor(ask), use: Use = { input: 0, cached: 0, output: 0 };
-    const facts = { now: now.toFormat("cccc yyyy-MM-dd HH:mm"), nextDays: Array.from({ length: 8 }, (_, i) => now.plus({ days: i }).toFormat('cccc yyyy-MM-dd')).join(', '), timeZone: p.timeZone, currency: p.currency, yourName: p.assistant.name ?? 'Lifeora', person: (p.name ?? '').split(' ')[0], ...(p.interests?.length && { likes: p.interests }), prefers: `${NAMES[p.chatLanguage] ?? 'English'}, ${p.style}`, homes: ask.homes.map((h) => h.name), ...(memories.length && { theyAskedYouToRemember: memories }) };
+    // Decided here, not by the AI. A message too short to tell keeps the language of the chat so far.
+    const answerIn = NAMES[[q.text, ...before.map((x) => x.ask as string).reverse()].map(languageOf).find(Boolean) ?? p.chatLanguage] ?? 'English';
+    const facts = { now: now.toFormat("cccc yyyy-MM-dd HH:mm"), nextDays: Array.from({ length: 8 }, (_, i) => now.plus({ days: i }).toFormat('cccc yyyy-MM-dd')).join(', '), timeZone: p.timeZone, currency: p.currency, yourName: p.assistant.name ?? 'Lifeora', person: (p.name ?? '').split(' ')[0], ...(p.interests?.length && { likes: p.interests }), style: p.style, answerIn, homes: ask.homes.map((h) => h.name), ...(memories.length && { theyAskedYouToRemember: memories }) };
     // Earlier messages go back as words only. Items are read again each time, so a removed permission counts at once.
     const said: Said[] = [...before.flatMap((x): Said[] => [{ who: 'person', text: x.ask }, { who: 'ai', text: `${plain(x.answer)}${x.offered ? ` (I showed a suggestion: ${x.offered})` : ''}` }]), { who: 'person', text: `<facts>${JSON.stringify(facts)}</facts>\n\n${q.text}` }];
     const known = () => `${q.text} ${before.map((x) => x.ask).join(' ')} ${memories.join(' ')} ${ask.seen.join(' ')}`;
@@ -133,7 +135,7 @@ export class AssistantController {
         if (r.stop === 'refused') throw new BrainError('refused', 'refused');
         if (r.stop === 'tools') {
           if (r.text) send({ clear: true });
-          const results = []; for (const call of r.calls) results.push({ call, ...(await runTool(ask, tools, call.name, call.input)) });
+          const results = []; for (const call of r.calls) { const got = await runTool(ask, tools, call.name, call.input), d = got.data; results.push({ call, ...got, data: typeof d === 'string' ? `${d} (Answer in ${answerIn}.)` : d && typeof d === 'object' && !Array.isArray(d) ? { ...d, answerIn } : d }); }
           said.push({ who: 'ai', text: r.text, raw: r.raw }, { who: 'tools', results }); continue;
         }
         answer = r.text.trim(); if (!answer && !ask.actions.length) throw new BrainError('down', `empty answer (${r.stop})`);

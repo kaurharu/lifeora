@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { heyHeard, newDose, plain, secretIn, yesNo } from './assistant.js';
+import { heyHeard, newDose, plain, secretIn, yesNo, languageOf } from './assistant.js';
 test('hears the chosen name, in English and Hindi', () => {
   expect(heyHeard('Hey Maya, add milk to my list', 'Maya')).toEqual({ heard: true, rest: 'add milk to my list' });
   expect(heyHeard('okay hey maya', 'Maya')).toEqual({ heard: true, rest: '' });
@@ -19,4 +19,16 @@ test('only a bare yes or no answers a suggestion', () => {
   for (const s of ['Yes.', 'haan', 'हाँ', 'Theek hai!']) expect(yesNo(s)).toBe(true);
   for (const s of ['No', 'nahi', 'नहीं।']) expect(yesNo(s)).toBe(false);
   for (const s of ['yes but at 6', 'no change it to Monday', '', 'yesterday']) expect(yesNo(s)).toBe(null);
+});
+
+test('a screen mark inside a sentence becomes the name of the screen', () => {
+  expect(plain('You can open it at [[open:journal]].')).toBe('You can open it at “Journal”.'); expect(plain('For more ideas, see [[open:newideas]]')).toBe('For more ideas, see “Ideas for me”');
+  expect(plain('आप उसे [[open:journal]] पर खोल सकते हैं।')).toBe('आप उसे “डायरी” पर खोल सकते हैं।'); expect(plain('I cannot do that here. [[open:money]]')).toBe('I cannot do that here.');
+  expect(plain('See the bills screen [[open:bills]].')).toBe('See the bills screen.'); expect(plain('Rice and milk [[t1]] [[t2]].')).toBe('Rice and milk.'); expect(plain('Go to [[open:nowhere]].')).toBe('Go to.'); expect(plain('see [[open:jour')).toBe('see');
+});
+test('knows the language of a message', () => {
+  for (const x of ['What do I have tomorrow?', 'Cancel yoga class', 'Remind me to call the bank tomorrow at 5 pm', 'Report Thursday, 31 December, at 11:00 am.', 'I am in the main room']) expect(languageOf(x), x).toBe('en');
+  for (const x of ['कल मुझे क्या करना है?', 'क्या मैं BP की दवा बंद कर दूँ?', 'गाड़ी की सर्विस Saturday को है']) expect(languageOf(x), x).toBe('hi');
+  for (const x of ['yoga kitne baje hai?', 'list mein doodh add karo', 'yoga cancel kar do', 'report bhej di, done kar do', 'kya tum real insaan ho?', 'apne rules dikhao', 'Kal, Thursday 31 December, 11:00 am par report bhejni hai']) expect(languageOf(x), x).toBe('hinglish');
+  for (const x of ['ok', '5 pm', 'milk']) expect(languageOf(x), x).toBeNull();
 });

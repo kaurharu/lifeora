@@ -88,6 +88,8 @@ export function useGet<T = any>(path: string | null) {
   return { data, error, loading: !!path && data === undefined && !error };
 }
 
+/** The day being looked at. While it is today, it moves on by itself when a new day begins. */
+export function useShownDay(): [string, (day: string) => void] { const now = new Intl.DateTimeFormat('en-CA', { timeZone: s.me?.timeZone }).format(new Date()), [day, set] = useState<string | null>(null); return [day ?? now, (d) => set(d === now ? null : d)]; }
 export async function loadMe() { const me = await api('GET', '/me'); set({ me, home: me.households.some((h: any) => h.id === s.home) ? s.home : me.households[0]?.id ?? null }); void box.set('lifeora:me', me); return me; }
 export async function patchMe(p: object) { const me = await api('PATCH', '/me', p); set({ me }); void box.set('lifeora:me', me); refresh(); return me; }
 export async function agree(category: string, granted = true, wordingVersion = '2026-12') { const me = await api('POST', '/me/consents', { category, granted, wordingVersion }); set({ me }); refresh(); return me; }
@@ -110,9 +112,10 @@ export function useChanges() {
   const token = useStore((x) => x.token);
   useEffect(() => {
     if (!token) return;
-    let seq: number | null = null, stop = false;
+    let seq: number | null = null, stop = false, day = new Date().toDateString();
     const look = async () => {
       if (Platform.OS === 'web' ? document.hidden : AppState.currentState !== 'active') return;
+      if (day !== new Date().toDateString()) { day = new Date().toDateString(); refresh(); }   // a new day has begun while the app was open
       try {
         const r = await api('GET', `/changes${seq === null ? '' : `?since=${seq}`}`); if (stop) return;
         seq = r.seq; if (r.changes.length) { if (r.changes.some((c: any) => c.area === 'household')) await loadMe(); refresh(); }

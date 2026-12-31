@@ -1,4 +1,4 @@
-// Shared by npm start and npm run test:ai.
+// Shared by npm start, npm run test:ai and npm run test:web.
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
@@ -20,9 +20,9 @@ for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => end(0, 'Lif
 const quiet = (cmd, args, options = {}) => { try { return execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: WIN, ...options }).trim(); } catch (e) { if (options.must) throw e; return null; } };
 
 /** Runs one step and shows what it printed only if it fails. */
-async function step(label, cmd, args, env = {}, mayWait = () => false) {
+async function step(label, cmd, args, env = {}, mayWait = () => false, cwd = ROOT) {
   if (label) process.stdout.write(`${label}… `);
-  const out = [], p = spawn(cmd, args, { cwd: ROOT, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: !WIN, shell: WIN }); running.push(p);
+  const out = [], p = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: !WIN, shell: WIN }); running.push(p);
   for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { out.push(d); appendFileSync(LOG, d); });
   const code = await new Promise((r) => { p.on('close', r); p.on('error', (e) => { out.push(Buffer.from(e.message)); r(1); }); });
   running.splice(running.indexOf(p), 1);
@@ -105,4 +105,4 @@ async function prepare(env) {
   }
 }
 const isEnding = () => ending;
-export { answers, end, free, isEnding, keepRunning, keys, LOG, prepare, quiet, ready, ROOT, say, stopOldCopies, stopWith, tail, wait };
+export { answers, end, free, isEnding, keepRunning, keys, LOG, must, prepare, quiet, ready, ROOT, say, stopOldCopies, stopWith, tail, wait };

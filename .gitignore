@@ -6,3 +6,4 @@ dist/
 .data/
 app/expo-env.d.ts
 ai-test-report.md
+web-test-report/

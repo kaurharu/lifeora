@@ -42,7 +42,7 @@ test('answers from the person’s own plan, with links only to what was read', a
   const id = await task(p, 'Dentist', 60, { notes: 'ask about secret tooth' }); await task(other, 'Other private visit', 60);
   let seen: any;
   const t = await ask(p, 'What is on today?', { say: 'Let me look', call: [['read_plan', { from: day(-1), to: day(1) }]] }, (s) => { seen = results(s)[0].data; return { say: `Dentist [[${seen.plan.items[0].ref}]] and [[t99]] [[open:money]] [[open:nowhere]]` }; });
-  assert.equal(t.answer, 'Dentist and'); assert.deepEqual(t.links, [{ title: 'Dentist', to: `/task/${id}` }, { title: 'open:money', to: '/money' }]);
+  assert.equal(t.answer, 'Dentist and “Money”'); assert.deepEqual(t.links, [{ title: 'Dentist', to: `/task/${id}` }, { title: 'open:money', to: '/money' }]);
   assert.equal(seen.plan.items.length, 1); assert.ok(!JSON.stringify(heard).includes('Other private')); assert.ok(!JSON.stringify(heard).includes('secret tooth'));
   assert.ok(!JSON.stringify(heard).includes(p.to), 'the email address is never sent');
   assert.deepEqual((heard[1]!.said.at(-2) as any).raw, { kept: true });
@@ -204,6 +204,14 @@ test('only the owner sees and sets the limits, for everyone or for one person', 
   assert.equal((await p.go('GET', '/library')).chat.most, 50); const other = await x.go('GET', '/library'); assert.equal(other.chat.most, 3); assert.equal(other.owner.contact, 'me@example.com');
   const o = await boss.go('GET', '/owner'); assert.ok(o.people.length > 2); assert.ok(!JSON.stringify(o).includes(p.to), 'addresses are shortened'); await boss.go('PUT', `/owner/people/${p.id}`, {}); assert.equal((await p.go('GET', '/library')).chat.most, 3);
   await agree(x); for (let i = 0; i < 3; i++) await ask(x, 'hello', { say: 'Hi' }); assert.equal((await raw(x, 'more')).lines[0].error, 'assistant_day'); await boss.go('PUT', '/owner', { ...all, limits: { ...all.limits, chat: 5 }, monthly: 5 });
+});
+
+test('the answer language comes from the message, and marks become screen names', async () => {
+  const p = await k.person('Lang'); await agree(p); const facts = () => String((heard[0]!.said.at(-1) as any)?.text ?? (heard[0]!.said.findLast((x) => x.who === 'person') as any).text);
+  const t = await ask(p, 'meri diary mein kya likha hai?', { say: 'Diary mujhe dikhai nahi deti. Aap use [[open:journal]] par dekh sakte hain.' }); assert.match(facts(), /"answerIn":"Hinglish/); assert.equal(t.answer, 'Diary mujhe dikhai nahi deti. Aap use “Journal” par dekh sakte hain.'); assert.equal(t.links[0].to, '/journal');
+  await ask(p, 'ok', { say: 'Theek hai.' }); assert.match(facts(), /"answerIn":"Hinglish/, 'a short message keeps the language'); await ask(p, 'कल क्या करना है?', { say: 'कुछ नहीं।' }); assert.match(facts(), /"answerIn":"Hindi/);
+  await ask(p, 'What do I have tomorrow?', { call: [['read_plan', { from: day(), to: day(1) }]] }, (s) => { assert.equal(results(s)[0].data.answerIn, 'English'); return { say: 'Nothing.' }; });
+  formed = { ideas: [{ title: 'Working with Children Check', why: 'x', firstStep: 'y' }, { title: 'Certificate III in Early Childhood', why: 'x', firstStep: 'y' }] }; const r = await p.go('POST', '/library/ideas', { kind: 'certificate', minutes: 60, free: false }); assert.equal(r.ideas.length, 1);
 });
 
 test('Gemini gets its own reply back unchanged, and its limits are named', async () => {

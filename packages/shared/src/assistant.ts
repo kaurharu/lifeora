@@ -34,8 +34,25 @@ export function heyHeard(said: string, name: string): { heard: boolean; rest: st
   for (const w of ['hey', 'hay', 'hi', 'he', 'हे', 'हाय', 'अरे', 'sun', 'suno', 'सुनो']) { const at = ` ${s} `.indexOf(` ${w} ${n} `); if (at >= 0) return { heard: true, rest: s.slice(at + w.length + n.length + 1).trim() }; }
   return { heard: false, rest: '' };
 }
-/** Takes the item marks, such as [[t1]], out of an answer while it is still arriving. */
-export const plain = (s: string) => s.replace(/\s*\[\[[^\]]*\]\]/g, '').replace(/\s*\[{1,2}[^\]]*$/, '');
+/** What the screens are called, in English and Hindi. */
+const SCREEN_NAMES: Record<keyof typeof SCREENS, [string, string]> = { today: ['Today', 'आज'], week: ['This week', 'यह हफ़्ता'], chores: ['Chores', 'घर के काम'], lists: ['Lists', 'सूचियाँ'], recipes: ['Recipes', 'रेसिपी'], money: ['Money', 'पैसे'], bills: ['Bills', 'बिल'], split: ['Shared costs', 'साझा खर्च'], health: ['Health', 'सेहत'], pregnancy: ['Pregnancy', 'गर्भावस्था'], children: ['Children', 'बच्चे'], journal: ['Journal', 'डायरी'], people: ['People', 'लोग'], growth: ['Growth', 'सीखना'], score: ['Score', 'स्कोर'], weather: ['Weather', 'मौसम'], alerts: ['Alert settings', 'सूचना सेटिंग'], groups: ['Homes and groups', 'घर और समूह'], mealplan: ['Plan my meals', 'भोजन की योजना'], workoutplan: ['Plan my workouts', 'व्यायाम की योजना'], cook: ['What can I cook?', 'क्या बनाऊँ?'], newideas: ['Ideas for me', 'मेरे लिए सुझाव'], help: ['Get help now', 'अभी मदद लें'] };
+/** Takes the item marks, such as [[t1]], out of an answer while it is still arriving. A screen mark that the sentence needs becomes the screen's name, so no sentence stops half way. */
+export const plain = (s: string) => s.replace(/(\s*)\[\[([^\]]*)\]\]/g, (_, gap: string, mark: string, at: number) => {
+  const name = mark.startsWith('open:') ? SCREEN_NAMES[mark.slice(5) as keyof typeof SCREENS] : undefined, before = s.slice(0, at).replace(/\s*\[\[[^\]]*\]\]/g, '').trimEnd();
+  if (!name || !before || /[.!?।)]$/.test(before) || /(screen|page|स्क्रीन|पेज)$/i.test(before)) return '';
+  const shown = `“${name[/[\u0900-\u097f]/.test(before) ? 1 : 0]}”`; return before.toLowerCase().endsWith(name[0].toLowerCase()) ? '' : `${gap || ' '}${shown}`;
+}).replace(/\s*\[{1,2}[^\]]*$/, '');
+
+const HINGLISH = new Set('hai hain hoon hun kya kyun kyu kaise kaun kahan kab mera meri mere mujhe mujhse main mein tum tumhara aap aapka aapki aapke aapko apna apni apne unse unka uska iska kal aaj parso subah shaam raat baje karo karna karne karke karein kar kiya ki ka ke ko nahi nahin mat batao bata dikhao dikha chahiye chahein bahut thoda zyada aur agar yaad rakhna laga gayi gaya raha rahi rahe hata jodo jodna pasand liye saath koi kitna kitne kitni bhej bheja bhejna bhejni din hafte ghar kaam accha acha achha theek thik lagta lagti loon doon poochhein poochna dawa bukhar yeh woh wala wali bola baad saare paanch asli insaan band pyaas akela bura sirf seedha behtar'.split(' '));
+export type Spoken = 'en' | 'hi' | 'hinglish';
+/** The language something is written in. Null when it is too short to tell, such as "ok" or "5 pm". */
+export function languageOf(s: string): Spoken | null {
+  const text = s.replace(/[“"][^”"]*[”"]/g, ' '), hindi = (text.match(/[\u0900-\u097f]/g) ?? []).length, latin = text.toLowerCase().match(/[a-z']+/g) ?? [];
+  if (hindi && hindi >= latin.join('').length / 2) return 'hi';
+  const said = latin.filter((w) => HINGLISH.has(w)).length;
+  if (said >= 2 && said / latin.length >= 0.12 || said && latin.length <= 5) return 'hinglish';
+  return latin.length > 2 ? 'en' : null;
+}
 
 const YES = new Set(['yes', 'yeah', 'yep', 'yes please', 'ok', 'okay', 'sure', 'haan', 'ha', 'han', 'haan ji', 'ji haan', 'theek hai', 'thik hai', 'हाँ', 'हां', 'जी हाँ', 'जी हां', 'ठीक है', 'हाँ जी', 'हां जी']), NO = new Set(['no', 'nope', 'no thanks', 'no thank you', 'cancel', 'nahi', 'nahin', 'nahi ji', 'na', 'नहीं', 'नही', 'जी नहीं', 'रहने दो']);
 /** A bare yes or no answers a waiting suggestion without sending a message to the AI. Anything longer is a new message. */

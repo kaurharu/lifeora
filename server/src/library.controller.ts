@@ -3,7 +3,7 @@ import { ChooseInput, compareToPantry, type Diet, HaveInput, IdeasInput, LIMIT_D
 import { randomUUID } from 'node:crypto';
 import { AssistantController, BRAIN } from './assistant/assistant.controller.js';
 import type { Brain } from './assistant/brain.js';
-import { COOK, goodRecipes, GROW, type NewRecipe, Recipes, Suggestions } from './assistant/ideas.js';
+import { COOK, goodRecipes, GROW, type NewRecipe, notLearning, Recipes, Suggestions } from './assistant/ideas.js';
 import { Db, type Row, type Tx } from './db.js';
 import { member } from './households.controller.js';
 import { limitsOf } from './limits.js';
@@ -85,7 +85,7 @@ export class LibraryController {
     const kind = q.kind === 'certificate' ? 'certificates' as const : 'ideas' as const, { p, at } = await this.db.as(me.id, async (t) => { await this.ai.allowed(t, me.id, 'cost'); return takeAi(t, me.id, kind); });
     try {
       const r = await this.ai.form(me, { system: GROW, shape: Suggestions, text: `Write in ${p.language === 'hi' ? 'simple Hindi in Devanagari' : 'English'}. ${JSON.stringify({ kind: q.kind, country: p.country, likes: (p.interests ?? []).slice(0, 10).map((x: string) => x.slice(0, 40)), dayIsSpentAs: p.work?.kinds ?? [], minutesAWeek: q.minutes, mustBeFree: q.free })}` }, false);
-      const ideas = r.ideas.filter((x) => x.title.trim() && !/https?:|www\./i.test(x.title + x.why + x.firstStep)).slice(0, 3).map((x) => ({ title: x.title.trim().slice(0, 80), why: x.why.trim().slice(0, 240), firstStep: x.firstStep.trim().slice(0, 240) }));
+      const ideas = r.ideas.filter((x) => x.title.trim() && !notLearning(q.kind, x.title) && !/https?:|www\./i.test(x.title + x.why + x.firstStep)).slice(0, 3).map((x) => ({ title: x.title.trim().slice(0, 80), why: x.why.trim().slice(0, 240), firstStep: x.firstStep.trim().slice(0, 240) }));
       if (!ideas.length) throw new Fail('ideas_none'); return { ideas };
     } catch (e) { await giveBack(this.db, me.id, KEPT[kind], at); throw e; }
   }

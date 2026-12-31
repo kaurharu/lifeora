@@ -1,8 +1,14 @@
 {
   "name": "lifeora",
   "private": true,
-  "engines": { "node": ">=22.9" },
-  "workspaces": ["packages/shared", "server", "app"],
+  "engines": {
+    "node": ">=22.9"
+  },
+  "workspaces": [
+    "packages/shared",
+    "server",
+    "app"
+  ],
   "scripts": {
     "start": "node scripts/start.mjs",
     "build": "npm run build -w @lifeora/shared && npm run build -w @lifeora/server",
@@ -11,8 +17,12 @@
     "test": "npm run build -w @lifeora/shared && npm test -w @lifeora/shared && npm test -w @lifeora/server && npm test -w @lifeora/app",
     "db:migrate": "npm run build -w @lifeora/shared && npm run migrate -w @lifeora/server",
     "test:ai": "node scripts/test-ai.mjs",
+    "test:web": "node scripts/test-web.mjs",
     "dev": "node scripts/start.mjs",
     "dev:server": "node scripts/start.mjs",
     "dev:app": "node scripts/start.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.63.0"
   }
 }

@@ -11,6 +11,12 @@ Designed by Harinder Kaur.
 | `packages/shared` | Rules used by both: splitting money, sleep, scores, safety |
 | `db/migrations` | The database tables and privacy rules |
 
+## Check that everything works
+
+Run `npm run test:web`. It opens Lifeora in Google Chrome, out of sight, and uses it like a person would: it signs in, adds tasks, shares a home, chats, splits costs, writes in the journal and more. It uses made-up people in a separate database, so your own data is not touched, and it costs nothing. Pictures of anything that fails are saved in `web-test-report`.
+
+To run only some of it, add a word: `npm run test:web -- journal`.
+
 ## The AI assistant
 
 It is off until you turn it on. Without it, meal and workout plans come from the library and fixed rules.

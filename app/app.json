@@ -19,6 +19,6 @@
       ["expo-speech-recognition", { "microphonePermission": "Lifeora listens only when you talk to your assistant.", "speechRecognitionPermission": "Turns what you say to your assistant into words." }],
       ["expo-splash-screen", { "backgroundColor": "#F7F6FC", "image": "./assets/logo.png", "imageWidth": 120 }]
     ],
-    "experiments": { "typedRoutes": false, "reactCompiler": true }
+    "experiments": { "typedRoutes": false }
   }
 }

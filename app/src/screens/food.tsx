@@ -6,7 +6,7 @@ import { TextInput, View } from 'react-native';
 import { showMoney, toMinor, UNIT_NAMES } from '@lifeora/shared';
 import { date, plus, today } from '@/lib/dates';
 import { lang, t } from '@/lib/i18n';
-import { API, getState, newId, peek, save, show, useGet, useStore, refresh, ApiError } from '@/lib/store';
+import { API, getState, newId, peek, save, show, useGet, useShownDay, useStore, refresh, ApiError } from '@/lib/store';
 import { Btn, Card, Chips, DayProgress, Empty, Field, go, H, Label, Note, P, Row, Screen, Seg, Small, SureBtn, Tick, Toggle, Two, useAct, Wait } from '@/ui/kit';
 import { C, font } from '@/ui/theme';
 import { DateField } from '@/ui/when';
@@ -66,7 +66,7 @@ export function RecipeEdit() {
 }
 const MEALS = () => [{ v: 'breakfast', l: t('Breakfast') }, { v: 'lunch', l: t('Lunch') }, { v: 'snack', l: t('Snack') }, { v: 'dinner', l: t('Dinner') }];
 export function Meals() {
-  const [id, Owner, q] = useOwner(), [day, setDay] = useState(today()), g = useGet<any[]>(`/meals?${q}&from=${day}&to=${day}`), a = useAct();
+  const [id, Owner, q] = useOwner(), [day, setDay] = useShownDay(), g = useGet<any[]>(`/meals?${q}&from=${day}&to=${day}`), a = useAct();
   return <Screen title={t('Food')} backTo="/more"><Tabs at="meals" />{Owner()}<Btn kind="line" icon="zap" onPress={() => go('/food/week')}>{t('Plan my meals')}</Btn><Chips options={[-1, 0, 1, 2, 3, 4, 5, 6].map((n) => ({ v: plus(today(), n), l: date(plus(today(), n)) }))} value={day} onChange={setDay} /><Wait of={g} />{a.note}
     {MEALS().map((m) => { const list = (g.data ?? []).filter((x) => x.meal === m.v); return <View key={m.v} style={{ gap: 8 }}><H>{m.l}</H><Card>{list.map((x) => <View key={x.id}><Row title={x.title} sub={x.cookedAt ? t('Cooked') : t('{n} servings', { n: x.servings })} onPress={x.recipeId ? () => go(`/food/recipe?id=${x.recipeId}&meal=${x.cookedAt ? '' : x.id}&${q}`) : undefined} /><View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 12, paddingBottom: 10 }}>{!x.cookedAt && <Btn kind="line" onPress={() => a.run(() => save('POST', `/meals/${x.id}/cooked`, { usePantry: !!x.recipeId }))}>{x.recipeId ? t('Cooked it, update pantry') : t('Cooked')}</Btn>}<Btn kind="line" onPress={() => a.run(() => save('DELETE', `/meals/${x.id}`))}>{t('Remove')}</Btn></View></View>)}<Row icon="plus" title={list.length ? t('Add another') : t('Not planned. Add something')} onPress={() => go(`/food/meal?day=${day}&meal=${m.v}&${q}`)} /></Card></View>; })}</Screen>;
 }

@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { READY, type ReadyArea, showMoney } from '@lifeora/shared';
 import { date, DAY_NAMES, full, hours, moment, now, plus, range, time, today, when, zone } from '@/lib/dates';
 import { lang, t } from '@/lib/i18n';
-import { api, hasAgreed, newId, patchMe, save, show, useGet, useStore } from '@/lib/store';
+import { api, hasAgreed, newId, patchMe, save, show, useGet, useShownDay, useStore } from '@/lib/store';
 import { Bar, Btn, Card, Chips, DayProgress, Empty, Field, go, H, Label, Note, P, Row, Screen, Seg, Small, SureBtn, Toggle, Two, useAct, Wait } from '@/ui/kit';
 import { DateField, TimeField } from '@/ui/when';
 import { NightAsk } from './health';
@@ -52,7 +52,7 @@ export function Weather() {
 }
 
 export function Plan() {
-  const [mode, setMode] = useState('day'), [day, setDay] = useState(today()), start = mode === 'week' ? plus(day, -((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7)) : day, path = planPath(start, mode === 'week' ? 7 : 1), plan = useGet(path), a = useAct();
+  const [mode, setMode] = useState('day'), [day, setDay] = useShownDay(), start = mode === 'week' ? plus(day, -((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7)) : day, path = planPath(start, mode === 'week' ? 7 : 1), plan = useGet(path), a = useAct();
   const days = mode === 'week' ? [0, 1, 2, 3, 4, 5, 6].map((n) => plus(start, n)) : [day], undated = plan.data?.undated ?? [];
   return <Screen title={t('Plan')} tab><Seg options={[{ v: 'day', l: t('Day') }, { v: 'week', l: t('Week') }]} value={mode} onChange={setMode} />
     <Chips options={[-1, 0, 1, 2, 3, 4].map((n) => ({ v: plus(today(), n), l: date(plus(today(), n)) }))} value={day} onChange={setDay} /><DateField label={t('Go to date')} value={day} onChange={(v) => v && setDay(v)} /><Wait of={plan} />{a.note}
