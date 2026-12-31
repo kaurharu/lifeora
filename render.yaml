@@ -21,9 +21,9 @@ services:
       - { key: AUTH_SECRET, generateValue: true }
       - { key: MAIL_SCRIPT_URL, sync: false } # sign-in codes from your Gmail, see SETUP.md
       - { key: MAIL_SCRIPT_KEY, sync: false }
+      - { key: OWNER_SIGN_IN, sync: false } # the email you sign in with. It opens the owner page.
+      - { key: MAX_PEOPLE, value: "10" }
+      # The AI stays off. To turn it on later, add OPENAI_API_KEY in Render's settings and change ASSISTANT to on.
       - { key: ASSISTANT, value: "off" }
       - { key: ASSISTANT_SERVICE, value: openai }
       - { key: ASSISTANT_MONTHLY_USD, value: "2.50" }
-      - { key: GEMINI_API_KEY, sync: false }
-      - { key: OPENAI_API_KEY, sync: false }
-      - { key: ANTHROPIC_API_KEY, sync: false }

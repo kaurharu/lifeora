@@ -83,11 +83,14 @@ The Android screen time part is in `app/modules/lifeora-usage`. It has not been 
 
 Render has no Australian region, so put all three in **Singapore**. The server asks the database several questions for each screen, and they should be close together. A region cannot be changed later.
 
-1. **Neon:** make a project in Singapore. Choose Connect, turn connection pooling off, and copy the address. This is `DATABASE_URL`.
+1. **Neon:** make a project in Singapore. Choose Connect and copy the address that starts with `postgresql://`. This is `DATABASE_URL`.
 2. **Supabase:** make a project in Singapore. Copy the project URL (`SUPABASE_URL`) and, in Settings > API Keys, a secret key (`SUPABASE_SECRET_KEY`). The server makes the private bucket itself.
 3. **Secret for private details:** run `openssl rand -base64 32`. This is `SEAL_KEY`. Keep a copy in a password manager. If it is lost, health, pregnancy, children's and journal details cannot be opened again.
-4. **Render:** choose New > Blueprint, pick this repository, and paste the values. For `WEB_ORIGIN` use the Vercel address, for example `https://lifeora.vercel.app`, with no slash at the end. The tables are made at the first start.
+4. **Render:** choose New > Blueprint, pick this repository, and paste the values. For `WEB_ORIGIN` type `https://lifeora.vercel.app` for now. `OWNER_SIGN_IN` is the email you sign in with. The tables are made at the first start. When it is live, open the Render address with `/health` after it: it should say `{"ok":true}`.
 5. **Vercel:** import this repository and leave the root folder as it is. Add one variable, `EXPO_PUBLIC_API_URL`, with the Render address, for example `https://lifeora-server.onrender.com`. Redeploy after changing it.
+6. **Render again:** if Vercel gave another address, change `WEB_ORIGIN` to it. Otherwise the browser refuses to connect.
+
+At most 10 people can have an account (`MAX_PEOPLE` in Render). The online database starts empty: nothing from your computer is copied.
 
 Type these values on those websites only. Never put them in the code, on GitHub or in a chat.
 
@@ -112,6 +115,6 @@ When Lifeora goes online, type the same two values in Render's settings. Keep th
 - Set up the sign-in codes, as described in "Sign-in codes by email". Without them, nobody can sign in on a live server. Text messages, Google sign-in and Apple sign-in are not ready yet, so people sign in with an email address.
 - Have a medical professional check `packages/shared/src/safety.ts` (warning words and helplines) and the allergy list in `packages/shared/src/food.ts`. `SAFETY_REVIEWED` stays `false` until then.
 - Have a Hindi speaker read `app/src/lib/hi.ts`.
-- Write the terms and the privacy policy that the welcome screen mentions.
+- Have someone who knows privacy law read `app/src/screens/facts.tsx`, which the welcome screen links to, before you open Lifeora to the public.
 - Google Play asks why the app uses usage access and Health Connect. Prepare those answers.
 - Open-Meteo's free weather service is for non-commercial use. A business needs a paid plan.

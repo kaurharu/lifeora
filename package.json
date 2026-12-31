@@ -12,7 +12,7 @@
   "scripts": {
     "start": "node scripts/start.mjs",
     "build": "npm run build -w @lifeora/shared && npm run build -w @lifeora/server",
-    "build:web": "npm run build -w @lifeora/shared && npm run export -w @lifeora/app",
+    "build:web": "node scripts/check-web.mjs && npm run build -w @lifeora/shared && npm run export -w @lifeora/app",
     "typecheck": "npm run build -w @lifeora/shared && npm run typecheck -w @lifeora/server && npm run typecheck -w @lifeora/app",
     "test": "npm run build -w @lifeora/shared && npm test -w @lifeora/shared && npm test -w @lifeora/server && npm test -w @lifeora/app",
     "db:migrate": "npm run build -w @lifeora/shared && npm run migrate -w @lifeora/server",

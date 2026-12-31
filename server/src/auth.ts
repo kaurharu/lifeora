@@ -19,20 +19,23 @@ export class Auth {
   private hash(to: string, code: string) { return createHmac('sha256', config.authSecret).update(`${to}:${code}`).digest('hex'); }
 
   /** Codes are counted for each inbox, so other spellings of one address do not give more of them. */
-  async sendCode(to: string): Promise<boolean> {
+  async sendCode(to: string): Promise<'ok' | 'full' | 'too_many'> {
+    const room = await this.room(to); if (room !== 'ok') return room;
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0'), key = contactKey(to);
-    if (!(await this.db.nobody((t) => t.one('select app.keep_code($1, $2) as ok', key, this.hash(key, code))))!.ok) return false;
+    if (!(await this.db.nobody((t) => t.one('select app.keep_code($1, $2) as ok', key, this.hash(key, code))))!.ok) return 'too_many';
     await this.sender.send(to, code);
-    return true;
+    return 'ok';
   }
+  private room(to: string, codes = config.newCodes): Promise<'ok' | 'full' | 'too_many'> { return this.db.nobody((t) => t.one('select app.room_for($1, $2, $3) as r', to, config.maxPeople, codes)).then((x) => x!.r); }
   async useCode(to: string, code: string): Promise<'ok' | 'wrong' | 'expired'> {
     const key = contactKey(to); return (await this.db.nobody((t) => t.one('select app.use_code($1, $2) as state', key, this.hash(key, code))))!.state;
   }
   private find(to: string): Promise<string | null> { return this.db.nobody((t) => t.one('select app.find_person($1) as id', to)).then((r) => r!.id); }
 
-  async verifyCode(to: string, code: string, adult: boolean, device: string): Promise<{ token: string; isNew: boolean } | 'wrong' | 'expired' | 'adult_needed'> {
+  async verifyCode(to: string, code: string, adult: boolean, device: string): Promise<{ token: string; isNew: boolean } | 'wrong' | 'expired' | 'adult_needed' | 'full'> {
     // An unknown person must confirm their age first, and that must not use up the code.
     if (!(await this.find(to)) && !adult) return 'adult_needed';
+    if ((await this.room(to, 0)) !== 'ok') return 'full';
     const state = await this.useCode(to, code);
     if (state !== 'ok') return state;
     const fresh = randomUUID(), id = await this.open(fresh, to);

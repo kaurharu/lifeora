@@ -21,7 +21,9 @@ export const config = {
   owner: (process.env.OWNER_SIGN_IN ?? '').trim().replace(/^\+?[\d ()-]+$/, (x) => x.replace(/[ ()-]/g, '')), ownerName: process.env.OWNER_NAME || 'Harinder', /** Shown to people who reach a limit. The owner page can change it. */ ownerContact: process.env.OWNER_CONTACT ?? 'er.harinder.kaur.dhot@gmail.com',
   /** Sends sign-in codes from the owner's Gmail, through scripts/gmail-code-sender.gs. Both are secrets. */
   mailUrl: (process.env.MAIL_SCRIPT_URL ?? '').trim(), mailKey: (process.env.MAIL_SCRIPT_KEY ?? '').trim(),
-  webOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:8081',
+  webOrigin: (process.env.WEB_ORIGIN ?? 'http://localhost:8081').split(',').map((x) => x.trim().replace(/\/+$/, '')).join(','),
+  /** How many people may have an account here. 0 means no limit. */
+  maxPeople: Number(process.env.MAX_PEOPLE ?? (process.env.NODE_ENV === 'production' ? 10 : 0)), /** Codes a day to addresses without an account. Gmail sends about 100 a day in all. */ newCodes: process.env.NODE_ENV === 'production' ? 30 : 0,
   /** The AI assistant is off unless ASSISTANT=on and there is a key for the chosen service. */
   assistant: {
     on: process.env.ASSISTANT === 'on', service: (['gemini', 'claude'].includes(process.env.ASSISTANT_SERVICE ?? '') ? process.env.ASSISTANT_SERVICE : 'openai') as 'gemini' | 'openai' | 'claude', model: process.env.ASSISTANT_MODEL ?? '',

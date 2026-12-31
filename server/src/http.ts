@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import { Auth } from './auth.js';
 
 const STATUS: Record<string, number> = {
-  bad_request: 400, not_signed_in: 401, forbidden: 403, consent_needed: 403, not_found: 404, invitation_not_found: 404, conflict: 409, too_many: 429, password_locked: 429, password_wrong: 400, password_weak: 400, unavailable: 503,
+  bad_request: 400, not_signed_in: 401, forbidden: 403, consent_needed: 403, not_found: 404, invitation_not_found: 404, conflict: 409, too_many: 429, full: 403, password_locked: 429, password_wrong: 400, password_weak: 400, unavailable: 503,
 };
 /** Every error carries a short code. The app turns it into a sentence in the person's language. */
 export class Fail extends HttpException {

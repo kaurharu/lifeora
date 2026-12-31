@@ -28,7 +28,7 @@ export class PeopleController {
   async code(@Body() body: unknown) {
     if (config.authMode !== 'codes') throw new Fail('not_found');
     const { to } = parse(CodeRequest, body); if (config.production && !to.includes('@')) throw new Fail('email_only');   // no text messages yet
-    if (!(await this.auth.sendCode(to))) throw new Fail('too_many');
+    const r = await this.auth.sendCode(to); if (r !== 'ok') throw new Fail(r);
     return { sent: true };
   }
   @Post('auth/verify') @Public()
@@ -36,7 +36,7 @@ export class PeopleController {
     if (config.authMode !== 'codes') throw new Fail('not_found');
     const b = parse(CodeVerify, body);
     const r = await this.auth.verifyCode(b.to, b.code, b.adult, b.device);
-    if (typeof r === 'string') throw new Fail(r === 'adult_needed' ? 'adult_needed' : `code_${r}`);
+    if (typeof r === 'string') throw new Fail(r === 'adult_needed' || r === 'full' ? r : `code_${r}`);
     return r;
   }
   @Post('auth/password') @Public()

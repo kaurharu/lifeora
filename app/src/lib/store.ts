@@ -102,7 +102,8 @@ export const unlock = () => set({ unlocked: Date.now() });
 export async function start() {
   const [token, me, home, queue] = [await secret.get('lifeora.token').catch(() => null), await box.get<any>('lifeora:me'), await box.get<string>('lifeora:home'), await box.get<Queued[]>('lifeora:queue')];
   set({ token, me: token ? me : null, home, queue: token ? queue ?? [] : [] });
-  if (token) await loadMe().catch(() => {});
+  // A server that was resting can need a minute. What was on screen last time shows at once.
+  if (token) await Promise.race([loadMe().catch(() => {}), new Promise((r) => setTimeout(r, me?.setupDoneAt ? 0 : 8000))]); else void fetch(`${API}/health`).catch(() => {});
   set({ ready: true }); void flush();
 }
 export async function signIn(token: string) { await secret.set('lifeora.token', token); set({ token }); await loadMe(); }

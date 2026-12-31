@@ -8,15 +8,17 @@ import { agree, api, patchMe, signIn, signOut, useStore } from '@/lib/store';
 import { Btn, Card, Chips, Field, H, Label, Logo, Note, P, Row, Screen, Small, Toggle, Two, useAct } from '@/ui/kit';
 import { TimeField } from '@/ui/when';
 import { Platform } from 'react-native';
+import { Facts } from './facts';
 import { HowYouSignIn, PasswordField, phoneOf } from './account';
 
 export const Credit = () => <P size={13} w={600} center>{t('Designed by Harinder Kaur')}</P>;
 
 export function Welcome() {
-  const lang = useLang(), [typed, setTyped] = useState(''), [land, setLand] = useState<DialCountry>(() => countryOf(deviceZone())), [wrong, setWrong] = useState(false), to = readContact(typed, land), [code, setCode] = useState(''), [sent, setSent] = useState(false), [adult, setAdult] = useState(false), [byPassword, setByPassword] = useState(false), [password, setPassword] = useState(''), a = useAct(), [, again] = useState(0);
+  const lang = useLang(), [typed, setTyped] = useState(''), [land, setLand] = useState<DialCountry>(() => countryOf(deviceZone())), [wrong, setWrong] = useState(false), to = readContact(typed, land), [code, setCode] = useState(''), [sent, setSent] = useState(false), [adult, setAdult] = useState(false), [facts, setFacts] = useState(false), [byPassword, setByPassword] = useState(false), [password, setPassword] = useState(''), a = useAct(), [, again] = useState(0);
   const device = Platform.select({ ios: 'iPhone', android: 'Android phone', default: 'Web browser' });
   const ask = () => { if (!to) { setWrong(true); return; } void a.run(async () => { await api('POST', '/auth/code', { to }); setCode(''); setSent(true); }); };
   const enter = () => a.run(async () => { const r = await api('POST', '/auth/password', { to, password, device }); await signIn(r.token); });
+  if (facts) return <Facts onBack={() => setFacts(false)} />;
   if (sent) return <Screen title={t('Enter your code')} action={{ label: t('Change'), onPress: () => setSent(false) }} foot={<Btn busy={a.busy} disabled={code.length < 6 || !adult} onPress={() => a.run(async () => { const r = await api('POST', '/auth/verify', { to, code, adult, device }); await signIn(r.token); })}>{t('Continue')}</Btn>}>
     <P>{t('We sent a 6-digit code to {to}.', { to: to ?? '' })}</P>{a.note}
     <Field label={t('Code')} value={code} onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoFocus />
@@ -34,7 +36,7 @@ export function Welcome() {
     {needsCountry(typed) && <><Label>{t('Which country is this number from?')}</Label><Chips options={COUNTRIES().map((c) => ({ v: c.v, l: `${c.l} +${DIAL[c.v as DialCountry]}` }))} value={land} onChange={(v) => { setLand(v); setWrong(false); }} />{to && <Small>{t('We will send the code to {to}.', { to })}</Small>}</>}
     {wrong && <Note bad title={t('Please check this')}>{typed.includes('@') ? t('This email is not complete. It should look like name@example.com.') : t('This does not look like a full phone number or email. Check the digits and the country. For a country not listed, start with + and its code.')}</Note>}
     <Btn busy={a.busy} disabled={!typed.trim()} onPress={ask}>{t('Send me a code')}</Btn><Btn kind="line" disabled={!typed.trim()} onPress={() => (to ? setByPassword(true) : setWrong(true))}>{t('Use my password')}</Btn>
-    <Small>{t('By continuing you agree to the terms and privacy policy.')}</Small>
+    <Small>{t('By continuing you agree to how Lifeora uses your information.')}</Small><Btn kind="line" onPress={() => setFacts(true)}>{t('How Lifeora uses your information')}</Btn>
     <View style={{ paddingTop: 12 }}><Credit /></View>
   </Screen>;
 }

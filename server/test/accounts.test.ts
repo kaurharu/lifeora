@@ -57,3 +57,11 @@ test('a phone number written in About you signs nobody in', async () => {
   const a = await enter('num@example.com'); assert.equal((await k.call(a.token, 'PATCH', '/me', { ownPhone: '+61498765432' })).body.ownPhone, '+61498765432'); assert.equal((await k.call(a.token, 'PATCH', '/me', { ownPhone: '0498' })).status, 400);
   assert.equal((await enter('+61498765432')).isNew, true);
 });
+test('a full Lifeora takes no new people, and strangers cannot use up the emails', async () => {
+  const { config } = await import('../src/config.js'), old = { ...config }, ask = async (to: string) => (await k.call(null, 'POST', '/auth/code', { to })).body; await enter('inside@example.com');
+  try {
+    config.maxPeople = 1; assert.equal((await ask('outside@example.com')).error, 'full'); assert.equal((await ask('inside@example.com')).sent, true);
+    config.maxPeople = 0; const c = await code('late@example.com'); config.maxPeople = 1; assert.equal((await k.call(null, 'POST', '/auth/verify', { to: 'late@example.com', code: c, adult: true })).body.error, 'full');
+    config.maxPeople = 0; config.newCodes = 3; for (let n = 0; n < 5; n++) await ask(`stranger${n}@example.com`); assert.equal((await ask('stranger9@example.com')).error, 'too_many'); assert.equal((await ask('inside@example.com')).sent, true);
+  } finally { Object.assign(config, old); }
+});
