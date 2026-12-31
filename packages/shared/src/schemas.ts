@@ -37,7 +37,7 @@ export const AlertSettingsPatch = z.strictObject({
 }).partial();
 
 export const ProfilePatch = z.strictObject({
-  name: text(80).min(1), language: z.enum(['en', 'hi']), chatLanguage: z.enum(['en', 'hi', 'hinglish']),
+  ownPhone: z.string().regex(/^\+[1-9]\d{7,14}$/).nullable(), name: text(80).min(1), language: z.enum(['en', 'hi']), chatLanguage: z.enum(['en', 'hi', 'hinglish']),
   country: z.string().regex(/^[A-Z]{2}$/), currency: z.string().regex(/^[A-Z]{3}$/), timeZone: zone, style: z.enum(['friendly', 'formal', 'brief']),
   wakeAt: clock, sleepAt: clock, diet: z.enum(['vegetarian', 'egg', 'non_vegetarian', 'vegan']).nullable(),
   avoidFoods: z.array(text(60).min(1)).max(50), interests: z.array(text(60).min(1)).max(50), work: Work, family: Family,
@@ -93,6 +93,11 @@ export const NoteInput = z.strictObject({ id, body: text(500).min(1) });
 const contact = z.union([z.string().trim().pipe(z.email()).transform((v) => v.toLowerCase()), z.string().transform((v) => v.replace(/[\s().-]/g, '')).pipe(z.string().regex(/^\+[1-9]\d{7,14}$/))]);
 export const CodeRequest = z.strictObject({ to: contact });
 export const CodeVerify = z.strictObject({ to: contact, code: z.string().regex(/^\d{6}$/), adult: z.boolean().default(false), device: text(80).default('Unknown device') });
+const password = z.string().min(1).max(200);
+export const PasswordSignIn = z.strictObject({ to: contact, password, device: text(80).default('Unknown device') });
+/** A new password needs proof: the old one, or a code sent to the person. */
+export const PasswordInput = z.strictObject({ password, old: password.optional(), code: z.string().regex(/^\d{6}$/).optional() });
+export const ContactInput = z.strictObject({ to: contact, code: z.string().regex(/^\d{6}$/) });
 export const ConsentInput = z.strictObject({ category: z.enum(CONSENTS), granted: z.boolean(), wordingVersion: text(40).min(1) });
 export const PushInput = z.strictObject({ token: z.string().regex(/^Expo(nent)?PushToken\[.+\]$/).nullable() });
 export const SnoozeInput = z.strictObject({ minutes: z.number().int().min(5).max(10080) });

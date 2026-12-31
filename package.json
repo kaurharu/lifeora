@@ -16,6 +16,7 @@
     "typecheck": "npm run build -w @lifeora/shared && npm run typecheck -w @lifeora/server && npm run typecheck -w @lifeora/app",
     "test": "npm run build -w @lifeora/shared && npm test -w @lifeora/shared && npm test -w @lifeora/server && npm test -w @lifeora/app",
     "db:migrate": "npm run build -w @lifeora/shared && npm run migrate -w @lifeora/server",
+    "accounts": "node scripts/accounts.mjs",
     "test:ai": "node scripts/test-ai.mjs",
     "test:mail": "node scripts/test-mail.mjs",
     "test:web": "node scripts/test-web.mjs",

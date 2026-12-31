@@ -25,6 +25,19 @@ export function readContact(typed: string, country: DialCountry): string | null 
   if (LOCAL[country].test(local)) return `+${code}${local}`;
   return n.startsWith(code) && LOCAL[country].test(n.slice(code.length)) ? `+${n}` : null;   // the code was typed without its plus
 }
+/** The inbox behind an address. Gmail ignores dots and capitals, so two spellings can be one inbox. */
+export function contactKey(to: string): string {
+  const [name, host] = to.toLowerCase().split('@');
+  return host === 'gmail.com' || host === 'googlemail.com' ? `${name!.replaceAll('.', '')}@gmail.com` : to.toLowerCase();
+}
+export const PASSWORD_MIN = 10;
+const COMMON = /^(password|passw0rd|qwerty|lifeora|welcome|letmein|iloveyou|abc|admin|1234|0123)[\W\d_a-z]{0,8}$/i;
+/** What is wrong with a new password, or null when it is fine. Length matters most, so no odd symbols are asked for. */
+export function weakPassword(password: string, contacts: (string | null | undefined)[] = []): 'short' | 'easy' | null {
+  if ([...password].length < PASSWORD_MIN) return 'short';
+  const p = password.toLowerCase(), names = contacts.flatMap((c) => (c ? [c.toLowerCase(), c.toLowerCase().split('@')[0]!] : []));
+  return new Set(p).size < 4 || COMMON.test(p) || names.some((n) => n.length >= 5 && p.startsWith(n) && p.length - n.length < 5) ? 'easy' : null;
+}
 /** A first guess from the device's time zone. The person can change it. */
 export function countryOf(zone: string): DialCountry {
   if (zone.startsWith('Australia/')) return 'AU';

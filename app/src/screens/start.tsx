@@ -4,22 +4,28 @@ import { View } from 'react-native';
 import { countryOf, DIAL, type DialCountry, needsCountry, readContact } from '@lifeora/shared';
 import { DAY_NAMES } from '@/lib/dates';
 import { setGuestLanguage, t, useLang } from '@/lib/i18n';
-import { agree, api, patchMe, signIn, useStore } from '@/lib/store';
+import { agree, api, patchMe, signIn, signOut, useStore } from '@/lib/store';
 import { Btn, Card, Chips, Field, H, Label, Logo, Note, P, Row, Screen, Small, Toggle, Two, useAct } from '@/ui/kit';
 import { TimeField } from '@/ui/when';
 import { Platform } from 'react-native';
+import { HowYouSignIn, PasswordField, phoneOf } from './account';
 
 export const Credit = () => <P size={13} w={600} center>{t('Designed by Harinder Kaur')}</P>;
 
 export function Welcome() {
-  const lang = useLang(), [typed, setTyped] = useState(''), [land, setLand] = useState<DialCountry>(() => countryOf(deviceZone())), [wrong, setWrong] = useState(false), to = readContact(typed, land), [code, setCode] = useState(''), [sent, setSent] = useState(false), [adult, setAdult] = useState(false), a = useAct(), [, again] = useState(0);
+  const lang = useLang(), [typed, setTyped] = useState(''), [land, setLand] = useState<DialCountry>(() => countryOf(deviceZone())), [wrong, setWrong] = useState(false), to = readContact(typed, land), [code, setCode] = useState(''), [sent, setSent] = useState(false), [adult, setAdult] = useState(false), [byPassword, setByPassword] = useState(false), [password, setPassword] = useState(''), a = useAct(), [, again] = useState(0);
   const device = Platform.select({ ios: 'iPhone', android: 'Android phone', default: 'Web browser' });
   const ask = () => { if (!to) { setWrong(true); return; } void a.run(async () => { await api('POST', '/auth/code', { to }); setCode(''); setSent(true); }); };
+  const enter = () => a.run(async () => { const r = await api('POST', '/auth/password', { to, password, device }); await signIn(r.token); });
   if (sent) return <Screen title={t('Enter your code')} action={{ label: t('Change'), onPress: () => setSent(false) }} foot={<Btn busy={a.busy} disabled={code.length < 6 || !adult} onPress={() => a.run(async () => { const r = await api('POST', '/auth/verify', { to, code, adult, device }); await signIn(r.token); })}>{t('Continue')}</Btn>}>
     <P>{t('We sent a 6-digit code to {to}.', { to: to ?? '' })}</P>{a.note}
     <Field label={t('Code')} value={code} onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoFocus />
     <Card><Row title={t('I am 18 or older')} sub={t('Lifeora accounts are for adults. Children can be added as profiles later.')} done={adult} onDone={setAdult} /></Card>
     <Btn kind="line" onPress={() => a.run(() => api('POST', '/auth/code', { to }))}>{t('Send a new code')}</Btn>
+  </Screen>;
+  if (byPassword) return <Screen title={t('Sign in')} action={{ label: t('Change'), onPress: () => { setByPassword(false); setPassword(''); } }} foot={<Btn busy={a.busy} disabled={!password} onPress={enter}>{t('Sign in')}</Btn>}>{a.note}
+    <P>{t('You sign in as {to}.', { to: to ?? '' })}</P><PasswordField label={t('Password')} value={password} onChange={setPassword} onSubmit={() => { if (password) void enter(); }} />
+    <Small>{t('No password yet, or forgot it? A code always works. Then set a new password in About you.')}</Small><Btn kind="line" busy={a.busy} onPress={ask}>{t('Send me a code')}</Btn>
   </Screen>;
   return <Screen title={t('Welcome to Lifeora')}>
     <Logo size={96} /><P size={20} w={600}>{t('One place for your day, your home and the people you look after.')}</P>
@@ -27,7 +33,7 @@ export function Welcome() {
     <Field label={t('Phone number or email')} value={typed} onChange={(v) => { setTyped(v); setWrong(false); }} autoCapitalize="none" autoCorrect={false} autoComplete="username" keyboardType="email-address" onSubmitEditing={ask} />
     {needsCountry(typed) && <><Label>{t('Which country is this number from?')}</Label><Chips options={COUNTRIES().map((c) => ({ v: c.v, l: `${c.l} +${DIAL[c.v as DialCountry]}` }))} value={land} onChange={(v) => { setLand(v); setWrong(false); }} />{to && <Small>{t('We will send the code to {to}.', { to })}</Small>}</>}
     {wrong && <Note bad title={t('Please check this')}>{typed.includes('@') ? t('This email is not complete. It should look like name@example.com.') : t('This does not look like a full phone number or email. Check the digits and the country. For a country not listed, start with + and its code.')}</Note>}
-    <Btn busy={a.busy} disabled={!typed.trim()} onPress={ask}>{t('Send me a code')}</Btn>
+    <Btn busy={a.busy} disabled={!typed.trim()} onPress={ask}>{t('Send me a code')}</Btn><Btn kind="line" disabled={!typed.trim()} onPress={() => (to ? setByPassword(true) : setWrong(true))}>{t('Use my password')}</Btn>
     <Small>{t('By continuing you agree to the terms and privacy policy.')}</Small>
     <View style={{ paddingTop: 12 }}><Credit /></View>
   </Screen>;
@@ -47,20 +53,22 @@ const place = (me: any, one: boolean) => { const country = one || me.setupDoneAt
 /** One question screen at a time, all of them optional after language and country. Also used from Profile to change one part. */
 export function Setup() {
   const { step = 'language', one } = useLocalSearchParams<{ step: (typeof STEPS)[number]; one?: string }>(), me = useStore((s) => s.me), a = useAct();
-  const [f, setF] = useState<any>({ language: me.language, ...place(me, !!one), modules: me.modules, name: me.name ?? '', style: me.style, diet: me.diet, avoid: me.avoidFoods.join(', '), wakeAt: me.wakeAt, sleepAt: me.sleepAt, work: me.work ?? {}, family: me.family ?? {} });
+  const [f, setF] = useState<any>({ language: me.language, ...place(me, !!one), modules: me.modules, name: me.name ?? '', style: me.style, diet: me.diet, avoid: me.avoidFoods.join(', '), wakeAt: me.wakeAt, sleepAt: me.sleepAt, work: me.work ?? {}, family: me.family ?? {}, phone: me.ownPhone ?? '' });
+  const phone = f.phone.trim() ? phoneOf(f.phone, f.country) : null, badPhone = !!f.phone.trim() && !phone;
   const put = (p: object) => setF((o: any) => ({ ...o, ...p })), work = (p: object) => put({ work: { ...f.work, ...p } }), family = (p: object) => put({ family: { ...f.family, ...p } });
   const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean), i = STEPS.indexOf(step), kinds: string[] = f.work.kinds ?? [];
   const next = () => (one ? router.back() : i < STEPS.length - 1 ? router.push(`/setup/${STEPS[i + 1]}` as any) : router.replace('/setup/split' as any));
   const send = (p: object) => a.run(async () => { await patchMe(!one && i === STEPS.length - 1 ? { ...p, setupDone: true } : p); next(); });
-  const part = { language: { language: f.language, country: f.country, currency: f.currency, ...(!one && { timeZone: deviceZone() }) }, modules: { modules: f.modules }, you: { ...(f.name.trim() && { name: f.name }), style: f.style, diet: f.diet ?? null, avoidFoods: list(f.avoid), wakeAt: f.wakeAt, sleepAt: f.sleepAt }, work: { work: Object.fromEntries(Object.entries(f.work).filter(([, v]) => v !== '')) }, family: { family: f.family, ...(f.family.children === 'yes' && !f.modules.includes('children') && { modules: [...f.modules, 'children'] }) } }[step];
-  const foot = <><Btn busy={a.busy} onPress={() => send(part)}>{one ? t('Save') : t('Continue')}</Btn>{!one && i > 1 && <Btn kind="line" onPress={() => send(i === STEPS.length - 1 ? {} : { modules: f.modules })}>{t('Skip for now')}</Btn>}</>;
+  const part = { language: { language: f.language, country: f.country, currency: f.currency, ...(!one && { timeZone: deviceZone() }) }, modules: { modules: f.modules }, you: { ...(f.name.trim() && { name: f.name }), style: f.style, diet: f.diet ?? null, avoidFoods: list(f.avoid), ...(!me.phone && { ownPhone: phone }), wakeAt: f.wakeAt, sleepAt: f.sleepAt }, work: { work: Object.fromEntries(Object.entries(f.work).filter(([, v]) => v !== '')) }, family: { family: f.family, ...(f.family.children === 'yes' && !f.modules.includes('children') && { modules: [...f.modules, 'children'] }) } }[step];
+  const foot = <><Btn busy={a.busy} disabled={step === 'you' && badPhone} onPress={() => send(part)}>{one ? t('Save') : t('Continue')}</Btn>{!one && i > 1 && <Btn kind="line" onPress={() => send(i === STEPS.length - 1 ? {} : { modules: f.modules })}>{t('Skip for now')}</Btn>}</>;
   const title = { language: t('Language and currency'), modules: t('What should Lifeora help with?'), you: t('About you'), work: t('Your work'), family: t('Your home and family') }[step];
   return <Screen title={title} backTo={one ? '/profile' : i > 0 ? `/setup/${STEPS[i - 1]}` : undefined} foot={foot}>{a.note}
+    {step === 'language' && !one && !me.setupDoneAt && <><Note title={t('This is a new account')}>{t('You are signed in as {to}. If you already use Lifeora, tap below and sign in with the email or phone number you used before. This empty account is then removed.', { to: me.email ?? me.phone ?? '' })}</Note><Btn kind="line" busy={a.busy} onPress={() => a.run(async () => { await api('DELETE', '/me', undefined, { 'x-confirm': 'delete' }); await signOut(); })}>{t('I already have an account')}</Btn></>}
     {step === 'language' && <><H>{t('App language')}</H><Chips options={[{ v: 'en', l: 'English' }, { v: 'hi', l: 'हिन्दी' }]} value={f.language} onChange={(v) => { put({ language: v }); void patchMe({ language: v }).catch(() => {}); }} />
       <H>{t('Country and currency')}</H><Label>{t('Country')}</Label><Chips options={COUNTRIES()} value={f.country} onChange={(v) => put({ country: v, currency: MONEY[v] })} />
       <Small>{t('Used for emergency numbers and dates.')}</Small><Label>{t('Currency')}</Label><Chips options={CURRENCIES} value={f.currency} onChange={(v) => put({ currency: v })} /><Small>{t('Used for prices, bills, budgets and shared expenses.')}</Small><Note>{t('You can change all of these later in Profile.')}</Note></>}
     {step === 'modules' && <><P>{t('Pick what you need now. You can change this at any time.')}</P><Card>{MODULE_ROWS().map(([k, l, d]) => <Toggle key={k} title={l} sub={d} on={f.modules.includes(k)} onChange={(v) => put({ modules: v ? [...f.modules, k] : f.modules.filter((x: string) => x !== k) })} />)}</Card></>}
-    {step === 'you' && <><Field label={t('Name')} value={f.name} onChange={(v) => put({ name: v })} autoComplete="name" /><Label>{t('How should Lifeora talk to you?')}</Label><Chips options={[{ v: 'friendly', l: t('Friendly') }, { v: 'formal', l: t('Formal') }, { v: 'brief', l: t('Brief') }]} value={f.style} onChange={(v) => put({ style: v })} />
+    {step === 'you' && <><Field label={t('Name')} value={f.name} onChange={(v) => put({ name: v })} autoComplete="name" /><HowYouSignIn one={!!one} phone={f.phone} onPhone={(v) => put({ phone: v })} bad={badPhone} /><Label>{t('How should Lifeora talk to you?')}</Label><Chips options={[{ v: 'friendly', l: t('Friendly') }, { v: 'formal', l: t('Formal') }, { v: 'brief', l: t('Brief') }]} value={f.style} onChange={(v) => put({ style: v })} />
       <Label>{t('Food you eat')}</Label><Chips options={DIETS()} value={f.diet} onChange={(v) => put({ diet: v })} /><Field label={t('Allergies or foods to avoid, with commas')} value={f.avoid} onChange={(v) => put({ avoid: v })} />
       <Two><TimeField label={t('Usually up at')} value={f.wakeAt} onChange={(v) => put({ wakeAt: v })} /><TimeField label={t('Asleep by')} value={f.sleepAt} onChange={(v) => put({ sleepAt: v })} /></Two></>}
     {step === 'work' && <><P>{t('This helps Lifeora plan around your day. Every question is optional.')}</P><Label>{t('What do you do? Pick all that apply.')}</Label><Chips many options={KINDS()} value={kinds} onChange={(v) => work({ kinds: v })} />

@@ -1,8 +1,10 @@
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose';
+import { contactKey } from '@lifeora/shared';
 import { config } from './config.js';
 import { Db } from './db.js';
+import { samePassword } from './password.js';
 
 export interface CodeSender { send(to: string, code: string): Promise<void> }
 export const CODE_SENDER = 'CODE_SENDER';
@@ -16,30 +18,47 @@ export class Auth {
   constructor(@Inject(Db) private readonly db: Db, @Inject(CODE_SENDER) private readonly sender: CodeSender) {}
   private hash(to: string, code: string) { return createHmac('sha256', config.authSecret).update(`${to}:${code}`).digest('hex'); }
 
+  /** Codes are counted for each inbox, so other spellings of one address do not give more of them. */
   async sendCode(to: string): Promise<boolean> {
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    if (!(await this.db.nobody((t) => t.one('select app.keep_code($1, $2) as ok', to, this.hash(to, code))))!.ok) return false;
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0'), key = contactKey(to);
+    if (!(await this.db.nobody((t) => t.one('select app.keep_code($1, $2) as ok', key, this.hash(key, code))))!.ok) return false;
     await this.sender.send(to, code);
     return true;
   }
+  async useCode(to: string, code: string): Promise<'ok' | 'wrong' | 'expired'> {
+    const key = contactKey(to); return (await this.db.nobody((t) => t.one('select app.use_code($1, $2) as state', key, this.hash(key, code))))!.state;
+  }
+  private find(to: string): Promise<string | null> { return this.db.nobody((t) => t.one('select app.find_person($1) as id', to)).then((r) => r!.id); }
 
   async verifyCode(to: string, code: string, adult: boolean, device: string): Promise<{ token: string; isNew: boolean } | 'wrong' | 'expired' | 'adult_needed'> {
     // An unknown person must confirm their age first, and that must not use up the code.
-    const known = await this.db.nobody((t) => t.one('select app.find_person($1) as id', to));
-    if (!known!.id && !adult) return 'adult_needed';
-    const state = (await this.db.nobody((t) => t.one('select app.use_code($1, $2) as state', to, this.hash(to, code))))!.state;
+    if (!(await this.find(to)) && !adult) return 'adult_needed';
+    const state = await this.useCode(to, code);
     if (state !== 'ok') return state;
-    const id = known!.id ?? randomUUID();
-    if (!known!.id) await this.register(id, to);
-    const session = randomUUID();
-    await this.db.as(id, (t) => t.insert('person_session', { id: session, personId: id, label: device }));
-    const token = await new SignJWT({ session_id: session }).setProtectedHeader({ alg: 'HS256' }).setSubject(id).setIssuer('lifeora').setIssuedAt().setExpirationTime('30d').sign(secret);
-    return { token, isNew: !known!.id };
+    const fresh = randomUUID(), id = await this.open(fresh, to);
+    return { token: await this.session(id, device), isNew: id === fresh };
   }
 
-  register(id: string, contact: string) {
-    return this.db.as(id, (t) => t.insert('person', { id, [contact.includes('@') ? 'email' : 'phone']: contact, adultConfirmedAt: new Date() }));
+  /** Right email and wrong password, or an email nobody uses: the answer is the same. */
+  async verifyPassword(to: string, password: string, device: string): Promise<{ token: string } | 'wrong' | 'locked'> {
+    const id = await this.find(to), r = await this.tryPassword(id, password);
+    return r === 'ok' ? { token: await this.session(id!, device) } : r;
   }
+  async tryPassword(id: string | null, password: string): Promise<'ok' | 'wrong' | 'locked'> {
+    const w = id ? await this.db.nobody((t) => t.one('select * from app.password_try($1)', id)) : null;
+    if (w?.locked) return 'locked';
+    if (!(await samePassword(password, w?.hash ?? null))) return 'wrong';
+    await this.db.nobody((t) => t.run('select app.password_right($1)', id)); return 'ok';
+  }
+
+  private async session(id: string, device: string) {
+    const session = randomUUID();
+    await this.db.as(id, (t) => t.insert('person_session', { id: session, personId: id, label: device }));
+    return new SignJWT({ session_id: session }).setProtectedHeader({ alg: 'HS256' }).setSubject(id).setIssuer('lifeora').setIssuedAt().setExpirationTime('30d').sign(secret);
+  }
+
+  /** Gives the account that this address opens. It is a new one only when no account has the address. */
+  open(id: string, contact: string): Promise<string> { return this.db.nobody((t) => t.one('select app.open_account($1, $2) as id', id, contact)).then((r) => r!.id); }
 
   async check(token: string, mustExist = true): Promise<{ id: string; session: string; contact?: string } | null> {
     if (!token) return null;

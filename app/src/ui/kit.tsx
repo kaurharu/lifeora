@@ -153,5 +153,5 @@ export function useAct() {
   // Ticks are never dropped: a second one waits for the first, so they also reach the server in order.
   const line = useRef<Promise<unknown>>(Promise.resolve());
   const add = (f: () => Promise<unknown>) => { setError(null); line.current = line.current.then(f).catch((e) => { fail(e); refresh(); }); return line.current; };
-  return { busy, run, add, error, note: error ? <Note bad title={t('We could not save this')}>{(error === 'bad_request' && whyField(detail)) || why(error)}</Note> : null, clear: () => setError(null) };
+  return { busy, run, add, error, note: error ? <Note bad title={/^(code|password|contact|email)_|^too_many$/.test(error) ? t('Please check this') : t('We could not save this')}>{(error === 'bad_request' && whyField(detail)) || why(error)}</Note> : null, clear: () => setError(null) };
 }

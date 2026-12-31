@@ -58,6 +58,8 @@ npm test
 
 The server tests need the database to be running.
 
+To see which accounts are on your computer, leave Lifeora running and run `npm run accounts` in a second window. It only looks and changes nothing.
+
 ## On a real phone
 
 Steps cannot be typed: the phone counts them, and the website shows what the phone sent. An iPhone counts by itself. Android 14 and later count by themselves through Health Connect once Lifeora is allowed to read steps. Older Android phones need another step app, such as Google Fit, connected to Health Connect.

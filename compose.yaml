@@ -1,4 +1,6 @@
 # The database for your own computer. Not for real users.
+# One name, whichever folder Lifeora is started from, so it always opens the same database.
+name: lifeora
 services:
   database:
     image: postgres:16

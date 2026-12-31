@@ -105,4 +105,4 @@ async function prepare(env) {
   }
 }
 const isEnding = () => ending;
-export { answers, end, free, isEnding, keepRunning, keys, LOG, must, prepare, quiet, ready, ROOT, say, stopOldCopies, stopWith, tail, wait };
+export { answers, database, end, free, isEnding, keepRunning, keys, LOG, must, prepare, quiet, ready, ROOT, say, stopOldCopies, stopWith, tail, wait };

@@ -92,6 +92,8 @@ export function useGet<T = any>(path: string | null) {
 export function useShownDay(): [string, (day: string) => void] { const now = new Intl.DateTimeFormat('en-CA', { timeZone: s.me?.timeZone }).format(new Date()), [day, set] = useState<string | null>(null); return [day ?? now, (d) => set(d === now ? null : d)]; }
 export async function loadMe() { const me = await api('GET', '/me'); set({ me, home: me.households.some((h: any) => h.id === s.home) ? s.home : me.households[0]?.id ?? null }); void box.set('lifeora:me', me); return me; }
 export async function patchMe(p: object) { const me = await api('PATCH', '/me', p); set({ me }); void box.set('lifeora:me', me); refresh(); return me; }
+/** A change to how the person signs in. It gives back the whole profile, like the others. */
+export async function changeMe(path: string, body: object) { const me = await api('PUT', path, body); set({ me }); void box.set('lifeora:me', me); return me; }
 export async function agree(category: string, granted = true, wordingVersion = '2026-12') { const me = await api('POST', '/me/consents', { category, granted, wordingVersion }); set({ me }); refresh(); return me; }
 export const hasAgreed = (me: any, c: string) => !!me?.consents.find((x: any) => x.category === c)?.granted;
 export const pickHome = (home: string | null) => { set({ home }); void box.set('lifeora:home', home); };
