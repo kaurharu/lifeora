@@ -107,14 +107,14 @@ export function Field({ label, value, onChange, area, ...rest }: { label: string
   const hi = useLang() === 'hi';
   return <View style={{ gap: 4 }}><P size={13} w={600} c={C.muted}>{label}</P><TextInput accessibilityLabel={label} value={value} onChangeText={onChange} multiline={area} placeholderTextColor={C.muted} {...rest} style={[input, { fontFamily: font(400, hi) }, area && { minHeight: 84, textAlignVertical: 'top' }]} /></View>;
 }
-type Opt = string | { v: string; l: string };
-const opt = (o: Opt) => (typeof o === 'string' ? { v: o, l: o } : o);
-export function Chips({ options, value, onChange, many }: { options: Opt[]; value: string | string[] | null | undefined; onChange: (v: any) => void; many?: boolean }) {
+type Opt = string | { v: string; l: string; dot?: string };
+const opt = (o: Opt) => (typeof o === 'string' ? { v: o, l: o, dot: undefined } : o);
+export function Chips({ options, value, onChange, many, label }: { label?: string; options: Opt[]; value: string | string[] | null | undefined; onChange: (v: any) => void; many?: boolean }) {
   const has = (v: string) => (Array.isArray(value) ? value.includes(v) : value === v);
-  return <View accessibilityRole={many ? undefined : 'radiogroup'} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(opt).map((o) => {
+  return <View accessibilityRole={many ? undefined : 'radiogroup'} accessibilityLabel={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(opt).map((o) => {
     const on = has(o.v);
     return <Pressable key={o.v} accessibilityRole={many ? 'checkbox' : 'radio'} accessibilityState={{ checked: on }} aria-checked={on} onPress={() => onChange(many ? (on ? (value as string[]).filter((x) => x !== o.v) : [...((value as string[]) ?? []), o.v]) : o.v)}
-      style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 14, justifyContent: 'center', borderWidth: on ? 2 : 1, borderColor: on ? C.accent : C.edge, backgroundColor: on ? C.tint : C.white }}><P size={14} w={600}>{o.l}</P></Pressable>;
+      style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: on ? 2 : 1, borderColor: on ? C.accent : C.edge, backgroundColor: on ? C.tint : C.white }}>{o.dot ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: o.dot }} /> : null}<P size={14} w={600} style={{ flexShrink: 1 }}>{o.l}</P></Pressable>;
   })}</View>;
 }
 export function Seg({ options, value, onChange }: { options: Opt[]; value: string; onChange: (v: string) => void }) {

@@ -18,7 +18,7 @@ export const MODULES = ['plan', 'chores', 'food', 'money', 'split', 'health', 'p
 export const CONSENTS = ['health', 'pregnancy', 'money', 'memory', 'email', 'children', 'assistant'] as const;
 export const SHAREABLE = ['food', 'photo'] as const;
 
-const Shift = z.strictObject({ name: text(40).min(1), start: clock, end: clock });
+export const Shift = z.strictObject({ name: text(40).min(1), start: clock, end: clock });
 export const Work = z.strictObject({
   kinds: z.array(z.enum(['job', 'business', 'homemaker', 'student', 'retired', 'not_working'])).optional(),
   hours: z.enum(['permanent', 'rotating', 'flexible']).optional(), start: clock.optional(), end: clock.optional(), days: weekdays.optional(),

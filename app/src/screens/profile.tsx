@@ -53,12 +53,17 @@ export function Privacy() {
     <H>{t('Your data')}</H><Btn kind="line" icon="download" busy={a.busy} onPress={download}>{t('Download my data')}</Btn><SureBtn busy={a.busy} sure={t('Your account closes now. After 7 days everything is deleted for good and cannot be brought back.')} onPress={() => a.run(async () => { await api('DELETE', '/me', undefined, { 'x-confirm': 'delete' }); await signOut(); })}>{t('Delete my account')}</SureBtn></Screen>;
 }
 /** Agreement first, then the phone's own lock if the person turned it on. */
-export function Gate({ category, title, backTo = '/more', children }: { category?: string; title: string; backTo?: string; children: ReactNode }) {
-  const me = useStore((s) => s.me), at = useStore((s) => s.unlocked), [lock, setLock] = useState<boolean | null>(Platform.OS === 'web' ? false : null), [tick, setTick] = useState(() => Date.now()), a = useAct();
+/** The phone lock on private sections. It opens for five minutes at a time. */
+export function usePrivateLock() {
+  const at = useStore((s) => s.unlocked), [lock, setLock] = useState<boolean | null>(Platform.OS === 'web' ? false : null), [tick, setTick] = useState(() => Date.now());
   useEffect(() => { if (Platform.OS !== 'web') void box.get<boolean>(LOCK).then((v) => setLock(!!v)); const x = setInterval(() => setTick(Date.now()), 30_000); return () => clearInterval(x); }, []);
+  return { known: lock !== null, locked: lock === null || lock && Math.max(tick, at) - at > 5 * 60_000, ask: async () => { if ((await LocalAuthentication.authenticateAsync({ promptMessage: t('Unlock Lifeora') })).success) unlock(); } };
+}
+export function Gate({ category, title, backTo = '/more', children }: { category?: string; title: string; backTo?: string; children: ReactNode }) {
+  const me = useStore((s) => s.me), lock = usePrivateLock(), a = useAct();
   if (category && !hasAgreed(me, category)) return <AgreeFirst category={category} title={title} backTo={backTo} />;
-  if (lock === null) return <Screen title={title} backTo={backTo}>{null}</Screen>;
-  if (lock && Math.max(tick, at) - at > 5 * 60_000) return <Screen title={title} backTo={backTo}><Empty title={t('This section is locked')}>{t('Unlock it to continue.')}</Empty><Btn icon="unlock" busy={a.busy} onPress={() => a.run(async () => { if ((await LocalAuthentication.authenticateAsync({ promptMessage: t('Unlock Lifeora') })).success) unlock(); })}>{t('Unlock')}</Btn></Screen>;
+  if (!lock.known) return <Screen title={title} backTo={backTo}>{null}</Screen>;
+  if (lock.locked) return <Screen title={title} backTo={backTo}><Empty title={t('This section is locked')}>{t('Unlock it to continue.')}</Empty><Btn icon="unlock" busy={a.busy} onPress={() => a.run(lock.ask)}>{t('Unlock')}</Btn></Screen>;
   return <>{children}</>;
 }
 const SHARE_KINDS: RecordKind[] = ['checkup', 'checklist', 'pregnancyNote', 'medicine', 'activity', 'symptom', 'weight', 'mood', 'healthGoal', 'routine'];

@@ -17,7 +17,7 @@ export const useStore = <T,>(pick: (s: State) => T): T => useSyncExternalStore((
 
 const cache = new Map<string, any>();
 /** Private details are never written to the phone's ordinary storage. They are read from the server each time. */
-const PRIVATE = /^\/(records|daily|children|shares|score|sleep-plan|pregnancy|receipts|chat|points|journal|assistant|memories|plans|library|owner)|\/chat/;
+const PRIVATE = /^\/(records|daily|children|shares|score|sleep-plan|pregnancy|receipts|chat|points|journal|assistant|memories|plans|library|owner|calendar|roster)|\/chat/;
 const isPrivate = (p: string) => PRIVATE.test(p);
 
 export async function api<T = any>(method: Method, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {

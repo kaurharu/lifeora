@@ -7,6 +7,7 @@ import { lang, t } from '@/lib/i18n';
 import { api, hasAgreed, newId, patchMe, save, show, useGet, useShownDay, useStore } from '@/lib/store';
 import { Bar, Btn, Card, Chips, DayProgress, Empty, Field, go, H, Label, Note, P, Row, Screen, Seg, Small, SureBtn, Toggle, Two, useAct, Wait } from '@/ui/kit';
 import { DateField, TimeField } from '@/ui/when';
+import { Calendar } from './calendar';
 import { NightAsk } from './health';
 
 export const hello = () => { const h = now().hour; return h < 12 ? 'Good morning, {name}' : h < 17 ? 'Good afternoon, {name}' : 'Good evening, {name}'; };
@@ -59,9 +60,11 @@ export function Weather() {
 }
 
 export function Plan() {
-  const [mode, setMode] = useState('day'), [day, setDay] = useShownDay(), start = mode === 'week' ? plus(day, -((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7)) : day, path = planPath(start, mode === 'week' ? 7 : 1), plan = useGet(path), a = useAct();
+  const { view } = useLocalSearchParams<{ view?: string }>(), [mode, setMode] = useState(view ?? 'day'), [day, setDay] = useShownDay(), start = mode === 'week' ? plus(day, -((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7)) : day, path = planPath(start, mode === 'week' ? 7 : 1), plan = useGet(mode === 'calendar' ? null : path), a = useAct();
   const days = mode === 'week' ? [0, 1, 2, 3, 4, 5, 6].map((n) => plus(start, n)) : [day], undated = plan.data?.undated ?? [];
-  return <Screen title={t('Plan')} tab><Seg options={[{ v: 'day', l: t('Day') }, { v: 'week', l: t('Week') }]} value={mode} onChange={setMode} />
+  const modes = <Seg options={[{ v: 'day', l: t('Day') }, { v: 'week', l: t('Week') }, { v: 'calendar', l: t('Calendar') }]} value={mode} onChange={setMode} />;
+  if (mode === 'calendar') return <Screen title={t('Plan')} tab>{modes}<Calendar /></Screen>;
+  return <Screen title={t('Plan')} tab>{modes}
     <Chips options={[-1, 0, 1, 2, 3, 4].map((n) => ({ v: plus(today(), n), l: date(plus(today(), n)) }))} value={day} onChange={setDay} /><DateField label={t('Go to date')} value={day} onChange={(v) => v && setDay(v)} /><Wait of={plan} />{a.note}
     {days.map((d) => { const list = (plan.data?.items ?? []).filter((i: any) => i.day === d || date(i.startsAt) === date(d)); return (mode === 'day' || list.length > 0) && <DayList key={d} day={d} list={list} path={path} act={a} />; })}
     {undated.length > 0 && <><H>{t('No time set')}</H><Card>{undated.map((i: any) => <TaskRow key={i.id} i={i} path={path} act={a} done={i.done} onDone={(v) => a.add(() => markTask(i, v, path))} onPress={() => go(`/task/${i.id}`)} />)}</Card></>}
@@ -72,8 +75,8 @@ const C_MUTED = '#5E5C75';
 
 const REPEATS = () => [{ v: '', l: t('Never') }, { v: 'day', l: t('Daily') }, { v: 'week', l: t('Weekly') }, { v: 'month', l: t('Monthly') }, { v: 'year', l: t('Yearly') }];
 /** How often something happens. Used by tasks, chores, bills and records. */
-export function RepeatPick({ value, onChange }: { value: any; onChange: (v: any) => void }) {
-  return <><Label>{t('Repeat')}</Label><Chips options={REPEATS()} value={value?.freq ?? ''} onChange={(v) => onChange(v ? { freq: v } : null)} />
+export function RepeatPick({ value, onChange, notDaily }: { value: any; onChange: (v: any) => void; notDaily?: boolean }) {
+  return <><Label>{t('Repeat')}</Label><Chips options={REPEATS().filter((x) => !notDaily || x.v !== 'day')} value={value?.freq ?? ''} onChange={(v) => onChange(v ? { freq: v } : null)} />
     {value?.freq === 'week' && <><Label>{t('On these days')}</Label><Chips many options={DAY_NAMES().map((l, n) => ({ v: String(n + 1), l }))} value={(value.days ?? []).map(String)} onChange={(v) => onChange({ ...value, days: v.length ? v.map(Number).sort() : undefined })} /></>}
     {value && <Chips options={[1, 2, 3, 6].map((n) => ({ v: String(n), l: n === 1 ? t('Every time') : t('Every {n}', { n }) }))} value={String(value.every ?? 1)} onChange={(v) => onChange({ ...value, every: Number(v) })} />}</>;
 }
@@ -92,13 +95,13 @@ export function ReadyTasks() {
     <Btn kind="line" icon="edit-2" onPress={() => go(`/task/edit?on=${day}`)}>{t('Write my own task')}</Btn></Screen>;
 }
 export function TaskEdit() {
-  const { id, on } = useLocalSearchParams<{ id?: string; on?: string }>(), old = useGet(id ? `/tasks/${id}` : null);
-  return id && !old.data ? <Screen title={t('Edit')} backTo="/plan"><Wait of={old} /></Screen> : <TaskForm key={id} old={old.data} on={on} />;
+  const { id, on, calendar } = useLocalSearchParams<{ id?: string; on?: string; calendar?: string }>(), old = useGet(id ? `/tasks/${id}` : null);
+  return id && !old.data ? <Screen title={t('Edit')} backTo="/plan"><Wait of={old} /></Screen> : <TaskForm key={id} old={old.data} on={on} calendar={!!calendar} />;
 }
-function TaskForm({ old, on }: { old?: any; on?: string }) {
+function TaskForm({ old, on, calendar }: { old?: any; on?: string; calendar?: boolean }) {
   const homes = useStore((s) => s.me.households) as any[], a = useAct(), [clash, setClash] = useState<any>(null), z = old?.timeZone ?? zone();
   const [f, setF] = useState<any>(() => { const s = old?.startsAt && !old.allDay ? new Date(old.startsAt) : null, hm = (d: Date) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: z }).format(d), dy = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: z }).format(d);
-    return { kind: old?.kind ?? 'task', title: old?.title ?? '', notes: old?.notes ?? '', place: old?.place ?? '', area: old?.area ?? 'personal', priority: old?.priority ?? 'medium', day: old?.startsAt ? dy(new Date(old.startsAt)) : on ?? '', from: s ? hm(s) : '', to: old?.endsAt ? hm(new Date(old.endsAt)) : '', repeat: old?.repeat ?? null, isProtected: old?.isProtected ?? false, outdoor: old?.outdoor ?? false, householdId: old?.householdId ?? null, remind: old?.reminders?.map((r: any) => String(r.minutesBefore)) ?? [], alarm: old?.reminders?.some((r: any) => r.style === 'alarm') ?? false, critical: old?.reminders?.some((r: any) => r.critical) ?? false }; });
+    return { kind: old?.kind ?? (calendar ? 'event' : 'task'), title: old?.title ?? '', notes: old?.notes ?? '', place: old?.place ?? '', area: old?.area ?? 'personal', priority: old?.priority ?? 'medium', day: old?.startsAt ? dy(new Date(old.startsAt)) : on ?? '', from: s ? hm(s) : '', to: old?.endsAt ? hm(new Date(old.endsAt)) : '', repeat: old?.repeat ?? null, isProtected: old?.isProtected ?? false, outdoor: old?.outdoor ?? false, householdId: old?.householdId ?? null, remind: old?.reminders?.map((r: any) => String(r.minutesBefore)) ?? [], alarm: old?.reminders?.some((r: any) => r.style === 'alarm') ?? false, critical: old?.reminders?.some((r: any) => r.critical) ?? false }; });
   const [id] = useState(old?.id ?? newId()), put = (p: object) => { setF((o: any) => ({ ...o, ...p })); setClash(null); };
   const body = () => { const startsAt = f.day ? moment(f.day, f.from || '00:00') : null, endDay = f.to && f.from && f.to <= f.from ? plus(f.day, 1) : f.day; return { kind: f.kind, title: f.title, notes: f.notes, place: f.place, area: f.area, priority: f.priority, startsAt, endsAt: f.day && f.from && f.to ? moment(endDay, f.to) : null, allDay: !!f.day && !f.from, timeZone: z, repeat: f.day ? f.repeat : null, isProtected: f.isProtected, outdoor: f.outdoor, householdId: f.householdId, reminders: f.day ? f.remind.map((m: string) => ({ id: old?.reminders?.find((r: any) => String(r.minutesBefore) === m)?.id ?? newId(), minutesBefore: Number(m), style: f.alarm ? 'alarm' : 'notification', critical: f.critical })) : [] }; };
   const store = (anyway = false) => a.run(async () => {
@@ -107,17 +110,17 @@ function TaskForm({ old, on }: { old?: any; on?: string }) {
     await save('PUT', `/tasks/${id}`, b); router.back();
   });
   const need = !f.title.trim() || (f.kind === 'event' && !(f.day && f.from && f.to)) || (f.kind === 'reminder' && !f.day);
-  return <Screen title={old ? t('Edit') : t('New item')} backTo="/plan" foot={clash ? <Two><Btn kind="line" busy={a.busy} onPress={() => store(true)}>{t('Keep both')}</Btn><Btn onPress={() => setClash(null)}>{t('Change the time')}</Btn></Two> : <Btn busy={a.busy} disabled={need} onPress={() => store()}>{t('Save')}</Btn>}>{a.note}
+  return <Screen title={old ? t('Edit') : calendar ? t('Add to calendar') : t('New item')} backTo="/plan" foot={clash ? <Two><Btn kind="line" busy={a.busy} onPress={() => store(true)}>{t('Keep both')}</Btn><Btn onPress={() => setClash(null)}>{t('Change the time')}</Btn></Two> : <Btn busy={a.busy} disabled={need} onPress={() => store()}>{t('Save')}</Btn>}>{a.note}
     {clash && <><Note bad title={t('This overlaps')}>{clash.clashes.map((c: any) => `${c.title}, ${when(c.startsAt)}`).join('\n')}</Note>{clash.free.length > 0 && <><H>{t('Free times that fit')}</H><Card>{clash.free.map((s: any, n: number) => { const x = s.from, y = s.to, p = (d: string) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: z }).format(new Date(d)); return <Row key={n} title={when(x)} onPress={() => { put({ day: new Intl.DateTimeFormat('en-CA', { timeZone: z }).format(new Date(x)), from: p(x), to: p(y) }); }} />; })}</Card></>}</>}
-    <Seg options={[{ v: 'task', l: t('Task') }, { v: 'event', l: t('Event') }, { v: 'reminder', l: t('Reminder') }]} value={f.kind} onChange={(v) => put({ kind: v })} /><Field label={t('What needs doing?')} value={f.title} onChange={(v) => put({ title: v })} autoFocus={!old} />
-    <Chips options={[{ v: 'work', l: t('Work') }, { v: 'home', l: t('Home') }, { v: 'personal', l: t('Personal') }]} value={f.area} onChange={(v) => put({ area: v })} />
+    {!calendar && <Seg options={[{ v: 'task', l: t('Task') }, { v: 'event', l: t('Event') }, { v: 'reminder', l: t('Reminder') }]} value={f.kind} onChange={(v) => put({ kind: v })} />}<Field label={calendar ? t('What is it?') : t('What needs doing?')} value={f.title} onChange={(v) => put({ title: v })} autoFocus={!old} />
+    {!calendar && <Chips options={[{ v: 'work', l: t('Work') }, { v: 'home', l: t('Home') }, { v: 'personal', l: t('Personal') }]} value={f.area} onChange={(v) => put({ area: v })} />}
     {!old && f.kind === 'task' && <><Label>{t('Or pick one')}</Label><Chips options={READY[f.area as ReadyArea].map((x) => ({ v: readyName(x), l: readyName(x) }))} value={f.title} onChange={(v) => put({ title: v })} /></>}
-    <DateField optional label={f.kind === 'task' ? t('Due') : t('Date')} value={f.day} onChange={(v) => put({ day: v })} />{!!f.day && <Two><TimeField optional label={t('Time')} value={f.from} onChange={(v) => put({ from: v })} /><TimeField optional label={t('Until')} value={f.to} onChange={(v) => put({ to: v })} /></Two>}
+    <DateField optional label={f.kind === 'task' ? t('Due') : t('Date')} value={f.day} onChange={(v) => put({ day: v })} />{!!f.day && <Two><TimeField optional label={calendar ? t('From') : t('Time')} value={f.from} onChange={(v) => put({ from: v })} /><TimeField optional label={calendar ? t('To') : t('Until')} value={f.to} onChange={(v) => put({ to: v })} /></Two>}
     {f.kind === 'task' && <><Label>{t('Priority')}</Label><Chips options={[{ v: 'low', l: t('Low') }, { v: 'medium', l: t('Medium') }, { v: 'high', l: t('High') }]} value={f.priority} onChange={(v) => put({ priority: v })} /></>}
-    {!!f.day && <><RepeatPick value={f.repeat} onChange={(v) => put({ repeat: v })} /><Label>{t('Remind me')}</Label><Chips many options={[['0', t('At the time')], ['10', t('10 min before')], ['30', t('30 min before')], ['60', t('1 hour before')], ['1440', t('1 day before')]].map(([v, l]) => ({ v: v!, l: l! }))} value={f.remind} onChange={(v) => put({ remind: v })} />
+    {!!f.day && <><RepeatPick notDaily={calendar} value={f.repeat} onChange={(v) => put({ repeat: v })} /><Label>{t('Remind me')}</Label><Chips many options={[['0', t('At the time')], ['10', t('10 min before')], ['30', t('30 min before')], ['60', t('1 hour before')], ['1440', t('1 day before')]].map(([v, l]) => ({ v: v!, l: l! }))} value={f.remind} onChange={(v) => put({ remind: v })} />
       {f.remind.length > 0 && <Card><Toggle title={t('Ring like an alarm')} on={f.alarm} onChange={(v) => put({ alarm: v })} /><Toggle title={t('Critical')} sub={t('Allowed during quiet hours')} on={f.critical} onChange={(v) => put({ critical: v })} /></Card>}</>}
     {homes.length > 0 && <><Label>{t('Who can see it?')}</Label><Chips options={[{ v: '', l: t('Only me') }, ...homes.map((h) => ({ v: h.id, l: h.name }))]} value={f.householdId ?? ''} onChange={(v) => put({ householdId: v || null })} /></>}
-    <Card><Toggle title={t('Outdoors')} sub={t('Warn me if rain is likely')} on={f.outdoor} onChange={(v) => put({ outdoor: v })} /><Toggle title={t('Protected time')} sub={t('Warn me before anything is planned over it')} on={f.isProtected} onChange={(v) => put({ isProtected: v })} /></Card><Field label={t('Place')} value={f.place} onChange={(v) => put({ place: v })} /><Field area label={t('Notes')} value={f.notes} onChange={(v) => put({ notes: v })} />
+    {!calendar && <Card><Toggle title={t('Outdoors')} sub={t('Warn me if rain is likely')} on={f.outdoor} onChange={(v) => put({ outdoor: v })} /><Toggle title={t('Protected time')} sub={t('Warn me before anything is planned over it')} on={f.isProtected} onChange={(v) => put({ isProtected: v })} /></Card>}<Field label={t('Place')} value={f.place} onChange={(v) => put({ place: v })} /><Field area label={t('Notes')} value={f.notes} onChange={(v) => put({ notes: v })} />
   </Screen>;
 }
 export function TaskView() {

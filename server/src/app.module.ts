@@ -5,6 +5,7 @@ import { AssistantController, BRAIN, theBrain } from './assistant/assistant.cont
 import type { Brain } from './assistant/brain.js';
 import { Auth, CODE_SENDER, type CodeSender } from './auth.js';
 import { codeSender } from './mail.js';
+import { CalendarController } from './calendar.controller.js';
 import { ChatController } from './chat.controller.js';
 import { ChoresController } from './chores.controller.js';
 import { config } from './config.js';
@@ -26,7 +27,7 @@ import './life.js';
 import { openMeteo, WEATHER, type WeatherSource } from './weather.js';
 import { WeatherController } from './weather.controller.js';
 
-export const CONTROLLERS = [PeopleController, HouseholdsController, PlanController, ChoresController, WeatherController, FoodController, MoneyController, RecordsController, ScoreController, ChatController, JournalController, AssistantController, PlansController, LibraryController, OwnerController];
+export const CONTROLLERS = [PeopleController, HouseholdsController, PlanController, CalendarController, ChoresController, WeatherController, FoodController, MoneyController, RecordsController, ScoreController, ChatController, JournalController, AssistantController, PlansController, LibraryController, OwnerController];
 export interface Outside { sender?: CodeSender; weather?: WeatherSource; files?: FileStore; brain?: Brain | null; /** Called after each saved change. */ changed?: () => void }
 
 @Module({})

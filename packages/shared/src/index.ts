@@ -14,3 +14,4 @@ export * from './ready.js';
 export * from './assistant.js';
 export * from './plans.js';
 export * from './library.js';
+export * from './calendar.js';
