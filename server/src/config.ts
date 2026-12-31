@@ -19,6 +19,8 @@ export const config = {
   sealKey: need('SEAL_KEY', Buffer.alloc(32, 7).toString('base64')),
   /** The email or phone number the owner of this Lifeora signs in with. Only that person sees the owner page. */
   owner: (process.env.OWNER_SIGN_IN ?? '').trim().replace(/^\+?[\d ()-]+$/, (x) => x.replace(/[ ()-]/g, '')), ownerName: process.env.OWNER_NAME || 'Harinder', /** Shown to people who reach a limit. The owner page can change it. */ ownerContact: process.env.OWNER_CONTACT ?? 'er.harinder.kaur.dhot@gmail.com',
+  /** Sends sign-in codes from the owner's Gmail, through scripts/gmail-code-sender.gs. Both are secrets. */
+  mailUrl: (process.env.MAIL_SCRIPT_URL ?? '').trim(), mailKey: (process.env.MAIL_SCRIPT_KEY ?? '').trim(),
   webOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:8081',
   /** The AI assistant is off unless ASSISTANT=on and there is a key for the chosen service. */
   assistant: {

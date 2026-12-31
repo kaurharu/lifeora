@@ -12,7 +12,8 @@ export const RECORDS = {
   /** One main sleep a day, on the day the person woke. `wakings` are times the phone was used in between. */
   sleep: kind('health', o({ asleepAt: z.iso.datetime({ offset: true }), wokeAt: z.iso.datetime({ offset: true }), quality: num(1, 5).optional(), source: z.enum(['mine', 'phone', 'health']).default('mine'),
     wakings: z.array(o({ at: z.iso.datetime({ offset: true }), minutes: num(0, 720), awake: z.boolean().nullable().default(null) })).max(40).default([]), note }).refine((x) => { const h = (Date.parse(x.wokeAt) - Date.parse(x.asleepAt)) / 36e5; return h > 0 && h <= 24; })),
-  steps: kind('health', o({ count: num(0, 200000), source: z.enum(['mine', 'phone']) })),
+  /** Only a phone counts steps. Records from before this rule can still say "mine", and they are kept. */
+  steps: kind('health', o({ count: num(0, 200000), source: z.literal('phone') })),
   stepGoal: kind('health', o({ steps: num(500, 100000) })),
   work: kind('health', o({ title: s(80).min(1), mental: num(1, 5), physical: num(1, 5), drives: z.boolean().default(false), age: z.number().int().min(18).max(110).optional() })),
   dayCheck: kind('health', o({ worked: z.boolean(), mental: num(1, 5), physical: num(1, 5), note })),

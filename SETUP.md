@@ -60,6 +60,8 @@ The server tests need the database to be running.
 
 ## On a real phone
 
+Steps cannot be typed: the phone counts them, and the website shows what the phone sent. An iPhone counts by itself. Android 14 and later count by themselves through Health Connect once Lifeora is allowed to read steps. Older Android phones need another step app, such as Google Fit, connected to Health Connect.
+
 Step counting, screen time and alerts need a real phone and a build made with an [Expo](https://expo.dev) account.
 
 1. Copy `app/.env.example` to `app/.env` and put in your computer's Wi-Fi address.
@@ -87,10 +89,25 @@ Render has no Australian region, so put all three in **Singapore**. The server a
 
 Type these values on those websites only. Never put them in the code, on GitHub or in a chat.
 
+## Sign-in codes by email
+
+Lifeora can send its codes from your own Gmail, for free. Google allows about 100 emails a day. A small script in your Google account does the sending, so your Gmail password is never needed. The script can only send this one email and cannot read your mail.
+
+1. In a browser, sign in to the Gmail account that should send the codes. Open [script.google.com](https://script.google.com) and choose **New project**.
+2. Delete what is in the editor. Paste everything from `scripts/gmail-code-sender.gs` and save.
+3. Next to **Run**, choose `setUp`, then press **Run**. Google asks for permission to send email as you. If it says the app is not verified, that is because you made it yourself: choose **Advanced**, then the link to continue.
+4. The log at the bottom shows a line that starts with `MAIL_SCRIPT_KEY=`. Copy that line into `.env`.
+5. Choose **Deploy > New deployment**, press the settings symbol next to "Select type", and pick **Web app**. Set **Execute as** to yourself and **Who has access** to **Anyone**. Press **Deploy** and copy the web app address, which ends in `/exec`. Put it in `.env` after `MAIL_SCRIPT_URL=`.
+6. Run `npm run test:mail -- your@email`, with an address you can open. A test code should arrive. Check the spam folder too.
+
+"Anyone" is needed because the Lifeora server has no Google account. Without the key, the script does nothing.
+
+When Lifeora goes online, type the same two values in Render's settings. Keep them off GitHub and out of chats.
+
 ## Before real people use it
 
 
-- Connect a real text message or email sender in `server/src/auth.ts`. Until then, nobody can sign in on a live server. Google and Apple sign-in are not in the app yet.
+- Set up the sign-in codes, as described in "Sign-in codes by email". Without them, nobody can sign in on a live server. Text messages, Google sign-in and Apple sign-in are not ready yet, so people sign in with an email address.
 - Have a medical professional check `packages/shared/src/safety.ts` (warning words and helplines) and the allergy list in `packages/shared/src/food.ts`. `SAFETY_REVIEWED` stays `false` until then.
 - Have a Hindi speaker read `app/src/lib/hi.ts`.
 - Write the terms and the privacy policy that the welcome screen mentions.

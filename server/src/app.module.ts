@@ -3,7 +3,8 @@ import { APP_FILTER, APP_GUARD, NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AssistantController, BRAIN, theBrain } from './assistant/assistant.controller.js';
 import type { Brain } from './assistant/brain.js';
-import { Auth, CODE_SENDER, type CodeSender, consoleSender } from './auth.js';
+import { Auth, CODE_SENDER, type CodeSender } from './auth.js';
+import { codeSender } from './mail.js';
 import { ChatController } from './chat.controller.js';
 import { ChoresController } from './chores.controller.js';
 import { config } from './config.js';
@@ -31,7 +32,7 @@ export interface Outside { sender?: CodeSender; weather?: WeatherSource; files?:
 @Module({})
 export class AppModule {
   static with(o: Outside = {}): DynamicModule {
-    return { module: AppModule, controllers: CONTROLLERS, providers: [Db, Auth, { provide: CODE_SENDER, useValue: o.sender ?? consoleSender }, { provide: WEATHER, useValue: o.weather ?? openMeteo },
+    return { module: AppModule, controllers: CONTROLLERS, providers: [Db, Auth, { provide: CODE_SENDER, useValue: o.sender ?? codeSender }, { provide: WEATHER, useValue: o.weather ?? openMeteo },
       { provide: BRAIN, useValue: o.brain === undefined ? theBrain() : o.brain }, { provide: FILES, useValue: o.files ?? fileStore() }, { provide: APP_GUARD, useClass: Guard }, { provide: APP_FILTER, useClass: Errors }] };
   }
 }

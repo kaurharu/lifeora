@@ -1,12 +1,12 @@
 import { DateTime } from 'luxon';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { healthyRange, SCREEN_LIMIT, sleptMinutes, STEP_GOAL } from '@lifeora/shared';
 import { clock, date, hours, moment, now, plus, time, today, zone } from '@/lib/dates';
 import { t } from '@/lib/i18n';
-import { askSteps, awakeNow, awakeTimes, canCountSteps, canReadUsage, choices, type Choices, clearAwake, NOT_COUNTED, openUsageSettings, setChoices, syncPhone, usageAllowed } from '@/lib/phone';
+import { askSteps, awakeNow, awakeTimes, canReadUsage, choices, type Choices, clearAwake, NOT_COUNTED, openHealthSettings, openUsageSettings, setChoices, syncPhone, usageAllowed, useStepCounting } from '@/lib/phone';
 import { newId, save, useGet, useStore } from '@/lib/store';
 import { Bar, Bars, Btn, Card, Chips, DayProgress, Empty, Field, go, H, Label, Note, P, Row, Screen, Small, Tiles, Toggle, Two, useAct, Wait } from '@/ui/kit';
 import { C } from '@/ui/theme';
@@ -34,7 +34,7 @@ export function Health() {
     {d && <Card><Row icon="moon" title={night ? t('You slept {time}', { time: hours(sleptMinutes(night)) }) : t('How did you sleep?')} sub={asks ? t('Your phone was used in the night. Were you awake?') : night ? null : t('Tap to add last night')} onPress={() => go('/health/sleep')} /><Row icon="briefcase" title={of(d, 'dayCheck') ? t('Your day is saved') : t('How was your day?')} sub={of(base.data, 'work') ? t('Mind and body, and tonight’s sleep') : t('Tell Lifeora about your work first')} onPress={() => go(of(base.data, 'work') ? '/health/day' : '/health/work')} /></Card>}
     {d && base.data && <Card><Bar good label={t('Steps')} right={t('{a} of {b}', { a: steps?.count ?? 0, b: stepAim })} value={(steps?.count ?? 0) / stepAim * 100} /><Bar label={t('Screen time')} right={screen ? t('{a} of {b}', { a: hours(screen.minutes), b: hours(limit) }) : t('Not added')} value={(screen?.minutes ?? 0) / limit * 100} /><Bar good label={t('Water')} right={t('{a} of {b}', { a: `${water} ml`, b: `${aim} ml` })} value={water / aim * 100} /></Card>}
     {screen && screen.minutes >= limit && <TooMuch />}
-    <Two><Btn kind="line" icon="plus" busy={a.busy} onPress={() => a.run(() => record('water', { ml: 250 }))}>{t('A glass, 250 ml')}</Btn><Btn kind="line" icon="plus" onPress={() => go('/health/steps')}>{t('Steps')}</Btn></Two>
+    <Two><Btn kind="line" icon="plus" busy={a.busy} onPress={() => a.run(() => record('water', { ml: 250 }))}>{t('A glass, 250 ml')}</Btn><Btn kind="line" icon="activity" onPress={() => go('/health/steps')}>{t('Steps')}</Btn></Two>
     {meds.length > 0 && <><H>{t('Medicines today')}</H><Doses list={meds} act={a} /></>}
     {plan.length > 0 && <><H>{t('Today’s workout')}</H><Card>{plan.map((p) => <Row key={p.id} title={p.data.title} sub={clock(p.data.at)} onPress={() => go('/health/workouts')} />)}</Card></>}
     <H>{t('How do you feel?')}</H><Chips options={FEEL()} value={mood ? String(mood.data.mood) : null} onChange={(v) => a.run(() => record('mood', { ...mood?.data, mood: Number(v) }, mood?.id))} />
@@ -110,21 +110,26 @@ export function ScreenTime() {
     {g.data.length > 1 && <Bars title={t('Hours a day, last 7 days')} items={[-6, -5, -4, -3, -2, -1, 0].map((n) => ({ label: DateTime.fromISO(plus(day, n)).toFormat('d'), value: Math.round((of(g.data, 'screenTime', plus(day, n))?.data.minutes ?? 0) / 6) / 10 }))} />}</>}</Screen>;
 }
 export function Steps() {
-  const day = today(), g = useGet<any[]>(`/records?kinds=steps&from=${plus(day, -6)}&to=${day}`), goal = useRecords(['stepGoal']), a = useAct(), [v, setV] = useState(''), [aim, setAim] = useState(''), old = goal.data?.[0], n = num(v), k = num(aim), top = old?.data.steps ?? STEP_GOAL, count = of(g.data, 'steps', day)?.data.count ?? 0;
+  const day = today(), g = useGet<any[]>(`/records?kinds=steps&from=${plus(day, -6)}&to=${day}`), goal = useRecords(['stepGoal']), a = useAct(), phone = useStepCounting(), [aim, setAim] = useState(''), old = goal.data?.[0], k = num(aim), top = old?.data.steps ?? STEP_GOAL, count = of(g.data, 'steps', day)?.data.count ?? 0;
   return <Screen title={t('Steps')} backTo="/health"><Wait of={g} />{a.note}{g.data && <><Card><Bar good label={t('Today')} right={t('{a} of {b}', { a: count, b: top })} value={count / top * 100} /></Card>{count >= top && <Note title={t('You reached your steps. Well done!')} />}<Bars title={t('Last 7 days')} items={[-6, -5, -4, -3, -2, -1, 0].map((d) => ({ label: DateTime.fromISO(plus(day, d)).toFormat('d'), value: of(g.data, 'steps', plus(day, d))?.data.count ?? 0 }))} show={(x) => (x >= 1000 ? `${Math.round(x / 100) / 10}k` : String(x))} /></>}
-    {canCountSteps && <Card><Row icon="smartphone" title={t('Count steps with my phone')} onPress={() => go('/health/phone')} /></Card>}<H>{t('Type today’s steps')}</H><Field label={t('Steps')} keyboardType="number-pad" value={v} onChange={setV} /><Btn busy={a.busy} disabled={!n} onPress={() => a.run(async () => { await daily('steps', day, { count: Math.round(n!), source: 'mine' }); setV(''); })}>{t('Save')}</Btn>
+    {phone.state === 'web' && <Note title={t('Your phone counts your steps')}>{t('A browser cannot count steps. Open the Lifeora app on your phone, and your steps appear here by themselves.')}</Note>}
+    {phone.state === 'on' && <Note title={t('Your phone counts your steps')}>{t('Keep your phone with you. Your steps are added when you open Lifeora.')}</Note>}
+    {phone.state === 'off' && <Btn icon="activity" busy={a.busy} onPress={() => a.run(phone.turnOn)}>{t('Count my steps')}</Btn>}
+    {phone.state === 'denied' && <><Note bad title={t('Your steps are not being counted')}>{Platform.OS === 'ios' ? t('Lifeora needs permission. In Settings, turn on Motion & Fitness for Lifeora.') : t('Lifeora needs permission. In Health Connect, let Lifeora read your steps.')}</Note><Two><Btn kind="line" onPress={() => { void (Platform.OS === 'ios' ? Linking.openSettings() : openHealthSettings()); }}>{t('Open Settings')}</Btn><Btn busy={a.busy} onPress={() => a.run(phone.turnOn)}>{t('Try again')}</Btn></Two></>}
+    {phone.state === 'missing' && <><Note bad title={t('Your steps are not being counted')}>{Platform.OS === 'android' ? t('This needs Health Connect. Install or update it from the Play Store, then try again.') : t('This phone cannot count steps.')}</Note>{Platform.OS === 'android' && <Two><Btn kind="line" onPress={() => { void Linking.openURL('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata'); }}>{t('Open Play Store')}</Btn><Btn busy={a.busy} onPress={() => a.run(phone.turnOn)}>{t('Try again')}</Btn></Two>}</>}
+    {(g.data ?? []).some((r) => r.data.source === 'mine') && <Small>{t('Steps you typed before are kept.')}</Small>}
     <H>{t('Daily goal')}</H><Field label={t('Steps a day')} keyboardType="number-pad" value={aim} onChange={setAim} placeholder={String(top)} /><Btn kind="line" busy={a.busy} disabled={!k || k < 500} onPress={() => a.run(async () => { await record('stepGoal', { steps: Math.round(k!) }, old?.id, old?.day); setAim(''); })}>{t('Save goal')}</Btn></Screen>;
 }
 export function PhoneCounting() {
   const [c, setC] = useState<Choices | null>(null), [msg, setMsg] = useState(''), [ok, setOk] = useState(usageAllowed()), a = useAct();
   useEffect(() => { void choices().then(setC); const x = setInterval(() => setOk(usageAllowed()), 1500); return () => clearInterval(x); }, []);
   const put = (p: Partial<Choices>) => a.run(async () => { await setChoices(p); setC(await choices()); await syncPhone(true); });
-  const steps = (v: boolean) => a.run(async () => { setMsg(''); if (v) { const r = await askSteps(); if (r !== 'ok') { setMsg(r === 'denied' ? t('Your phone did not allow it. You can allow it in the phone’s Settings.') : Platform.OS === 'android' ? t('This needs Health Connect. Install or update it from the Play Store, then try again.') : t('This phone cannot count steps.')); return; } } await setChoices({ steps: v }); setC(await choices()); await syncPhone(true); });
-  return <Screen title={t('Phone counting')} backTo="/health">{a.note}{Platform.OS === 'web' ? <Note title={t('Open Lifeora on your phone')}>{t('A browser cannot count steps or screen time. You can type them instead.')}</Note> : c && <>
+  const steps = (v: boolean) => a.run(async () => { setMsg(''); if (v) { const r = await askSteps(); if (r !== 'ok') { setMsg(r === 'denied' ? t('Your phone did not allow it. You can allow it in the phone’s Settings.') : Platform.OS === 'android' ? t('This needs Health Connect. Install or update it from the Play Store, then try again.') : t('This phone cannot count steps.')); return; } } await setChoices({ steps: v, askedSteps: true }); setC(await choices()); await syncPhone(true); });
+  return <Screen title={t('Phone counting')} backTo="/health">{a.note}{Platform.OS === 'web' ? <Note title={t('Open Lifeora on your phone')}>{t('A browser cannot count steps or screen time. You can type your screen time, but steps come only from your phone.')}</Note> : c && <>
     <Card><Toggle title={t('Steps')} sub={Platform.OS === 'ios' ? t('Read from your iPhone’s motion sensor') : t('Read from Health Connect')} on={c.steps} disabled={a.busy} onChange={steps} />{canReadUsage && <Toggle title={t('Screen time and sleep')} sub={t('Reads which apps were open and when the phone was put down')} on={c.usage} disabled={a.busy} onChange={(v) => put({ usage: v })} />}</Card>{msg ? <Note bad>{msg}</Note> : null}
     {c.usage && !ok && <><Note title={t('One more step')}>{t('Android asks you to allow this in Settings. Find Lifeora in the list and turn it on.')}</Note><Btn onPress={openUsageSettings}>{t('Open Settings')}</Btn></>}{c.usage && ok && <Note title={t('Counting is on')}>{t('Lifeora checks when you open it.')}</Note>}
     {!canReadUsage && <Note title={t('Screen time and sleep')}>{t('iPhone does not let apps read these. You can type them in Screen time and Sleep.')}</Note>}</>}
-    <Card><Row icon="lock" title={t('Only you can see this')} sub={t('App names and times are encrypted. Lifeora never reads what is on your screen.')} /></Card><Small>{t('What you type yourself always wins over what the phone counted.')}</Small></Screen>;
+    <Card><Row icon="lock" title={t('Only you can see this')} sub={t('App names and times are encrypted. Lifeora never reads what is on your screen.')} /></Card><Small>{t('For sleep and screen time, what you type yourself always wins over what the phone counted. Steps cannot be typed.')}</Small></Screen>;
 }
 export function Weight() {
   const g = useRecords(['weight']), goal = useRecords(['weightGoal']);

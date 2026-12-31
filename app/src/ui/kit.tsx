@@ -65,14 +65,15 @@ export function Card({ children, style }: Kids & { style?: StyleProp<ViewStyle> 
   if (!list.length) return null;
   return <View style={[{ borderWidth: 1, borderColor: C.line, borderRadius: 18, backgroundColor: C.white, overflow: 'hidden' }, shadow, style]}>{list.map((x, i) => <View key={(x as any)?.key ?? i} style={{ borderTopWidth: i ? 1 : 0, borderColor: C.line }}>{x}</View>)}</View>;
 }
-export function Row({ title, sub, right, onPress, done, onDone, icon, strong }: { title: string; sub?: string | null; right?: string | null; onPress?: () => void; done?: boolean; onDone?: (v: boolean) => void; icon?: Icon; strong?: boolean }) {
+export function Row({ title, sub, right, onPress, done, onDone, onDelete, icon, strong }: { title: string; sub?: string | null; right?: string | null; onPress?: () => void; done?: boolean; onDone?: (v: boolean) => void; onDelete?: () => void; icon?: Icon; strong?: boolean }) {
   const text = <View style={{ flex: 1, minWidth: 0 }}><P w={600} style={done && onDone ? { textDecorationLine: 'line-through', textDecorationColor: C.mint } : undefined}>{title}</P>{sub ? <P size={13} c={C.muted}>{sub}</P> : null}</View>;
   const end = right ? <P size={13} w={600} c={strong ? C.ink : C.muted}>{right}</P> : null;
   return <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 12, gap: 10, backgroundColor: done && onDone ? C.done : 'transparent' }}>
     {onDone && <Tick on={!!done} onChange={onDone} label={title} />}
     {icon && <Feather aria-hidden name={icon} size={20} color={C.accent} />}
-    {onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}>{text}{end}<Feather aria-hidden name="chevron-right" size={18} color={C.muted} /></Pressable>
+    {onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}>{text}{end}{!onDelete && <Feather aria-hidden name="chevron-right" size={18} color={C.muted} />}</Pressable>
       : <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>{text}{end}</View>}
+    {onDelete && <Pressable accessibilityRole="button" accessibilityLabel={t('Delete {name}', { name: title })} onPress={onDelete} style={({ pressed }) => ({ width: 44, height: 44, marginRight: -8, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}><Feather aria-hidden name="trash-2" size={18} color={C.muted} /></Pressable>}
   </View>;
 }
 export function Tick({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {

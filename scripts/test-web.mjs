@@ -15,7 +15,7 @@ const db = new pg.Client({ connectionString: admin.href }); await db.connect();
 const name = `lifeora_web_${process.pid}_${Date.now()}`; await db.query(`create database ${name}`);
 const mine = new URL(main); mine.pathname = `/${name}`;
 const files = mkdtempSync(join(tmpdir(), 'lifeora-web-')), site = process.env.LIFEORA_WEB_SITE ?? join(files, 'site');
-const env = { NODE_ENV: 'development', DATABASE_URL: mine.href, WEB_ORIGIN: app, ASSISTANT: '', FILE_DIR: join(files, 'uploads') };
+const env = { NODE_ENV: 'development', DATABASE_URL: mine.href, WEB_ORIGIN: app, ASSISTANT: '', MAIL_SCRIPT_URL: '', MAIL_SCRIPT_KEY: '', FILE_DIR: join(files, 'uploads') };
 await prepare(env);
 if (!existsSync(join(site, 'index.html'))) {
   const expo = [join(ROOT, 'node_modules/expo/bin/cli'), join(ROOT, 'app/node_modules/expo/bin/cli')].find(existsSync);

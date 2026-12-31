@@ -74,7 +74,7 @@ async function database() {
 /** Keys a person put in .env. The other lines there are for a hosted server and are not used here. */
 function keys() {
   const out = {}, file = join(ROOT, '.env');
-  if (existsSync(file)) for (const l of readFileSync(file, 'utf8').split('\n')) { const m = l.match(/^\s*(GEMINI_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|SEAL_KEY|AUTH_SECRET|ASSISTANT(?:_SERVICE|_PLAN|_MODEL|_MONTHLY_USD|_OFF)?|OWNER_SIGN_IN|OWNER_NAME|OWNER_CONTACT)\s*=\s*(.*?)\s*$/), v = m?.[2].replace(/^(["'])(.*)\1$/, '$2'); if (v) out[m[1]] = v; }
+  if (existsSync(file)) for (const l of readFileSync(file, 'utf8').split('\n')) { const m = l.match(/^\s*(GEMINI_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|SEAL_KEY|AUTH_SECRET|ASSISTANT(?:_SERVICE|_PLAN|_MODEL|_MONTHLY_USD|_OFF)?|MAIL_SCRIPT_URL|MAIL_SCRIPT_KEY|OWNER_SIGN_IN|OWNER_NAME|OWNER_CONTACT)\s*=\s*(.*?)\s*$/), v = m?.[2].replace(/^(["'])(.*)\1$/, '$2'); if (v) out[m[1]] = v; }
   return out;
 }
 function keepRunning(name, args, cwd, env, onLine) {

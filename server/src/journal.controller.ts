@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { PassThrough } from 'node:stream';
 import { Body, Controller, Delete, Get, Inject, Param, Put, Query, Req, Res } from '@nestjs/common';
-import { helpFor, JournalInput, safetyCheck } from '@lifeora/shared';
+import { helpFor, JournalInput, PrintInput, PrintSpan, safetyCheck } from '@lifeora/shared';
 import { DateTime } from 'luxon';
 import { z } from 'zod';
 import { Db, type Row, type Tx } from './db.js';
 import { EXPORTERS } from './export.js';
 import { FILES, type FileStore, fileType } from './files.js';
 import { Fail, Me, Needs, parse } from './http.js';
+import { JournalPdf } from './journal-pdf.js';
 import { open, openBytes, seal, sealBytes } from './seal.js';
 
 const page = (r: Row) => ({ day: r.day, text: open(r.sealed, r.ownerId).text as string, photo: r.fileKey ? String(r.fileKey).split('/').pop() : null });
@@ -21,6 +23,23 @@ export class JournalController {
   list(@Me() me: Me, @Query() q: unknown) {
     const f = parse(z.object({ before: z.iso.date().optional() }), q);
     return this.db.as(me.id, async (t) => (await t.all("select * from journal_page where day < coalesce($1, 'infinity'::date) order by day desc limit 60", f.before ?? null)).map(page));
+  }
+  private printed(me: string, from: string, to: string) {
+    return this.db.as(me, async (t) => (await t.all('select * from journal_page where day between $1 and $2 order by day', from, to)).map((r) => ({ ...page(r), fileKey: r.fileKey as string | null })).filter((p) => p.text.trim() || p.fileKey));
+  }
+  /** How much is written in these days, before a PDF is made. */
+  @Get('print/count') @Needs('records:see')
+  async count(@Me() me: Me, @Query() q: unknown) {
+    const f = parse(PrintSpan, q), pages = await this.printed(me.id, f.from, f.to), pdf = new JournalPdf();
+    return { days: pages.length, pictures: pages.filter((p) => p.photo).length, lettersMissing: pages.some((p) => !pdf.canPrint(p.text)) };
+  }
+  /** The chosen days as a PDF in the chosen template. It is made on request and never stored. */
+  @Get('print') @Needs('records:see')
+  async print(@Me() me: Me, @Query() q: unknown, @Res() res: any) {
+    const f = parse(PrintInput, q), pages = await this.printed(me.id, f.from, f.to); if (!pages.length) throw new Fail('not_found');
+    const { language } = (await this.db.as(me.id, (t) => t.one('select language from person where id = $1', me.id)))!, out = new PassThrough();
+    res.header('content-type', 'application/pdf').header('cache-control', 'private, no-store').header('x-content-type-options', 'nosniff').send(out);
+    await new JournalPdf().write(out, pages.map((p) => ({ day: p.day, text: p.text, ...(p.fileKey && f.pictures === 'yes' ? { photo: async () => openBytes(await this.files.get(p.fileKey!), me.id) } : {}) })), f.template, language).catch((e) => { console.error('journal pdf', e?.message); out.destroy(e); });
   }
   /** Null means that nothing is written for that day yet. */
   @Get(':day') @Needs('records:see')

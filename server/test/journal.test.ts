@@ -92,3 +92,20 @@ test('sending wakes up for a new alert and then rests', async () => {
   s.nudge(); await new Promise((r) => setTimeout(r, 3500)); await s.stop();
   assert.deepEqual(sent.map((m) => m.title), ['Hello']);
 });
+
+test('the chosen days become a PDF, only for the writer, with every letter it can print', async () => {
+  const { readFileSync } = await import('node:fs'), real = readFileSync(new URL('../../assets/journal/green.jpg', import.meta.url));
+  const a = await k.person('Farah'), b = await k.person('Gita'); await a.go('PATCH', '/me', { timeZone: 'UTC' });
+  await a.go('PUT', `/journal/${today}`, { text: 'A walk 🌅 ❤️\n\nआज अच्छा दिन था। ਸਤ ਸ੍ਰੀ ਅਕਾਲ' }); await picture(a.token, today, real);
+  await a.go('PUT', `/journal/${days(-1)}`, { text: Array(150).fill('extraordinarilywonderful').join(' ') }); await picture(a.token, days(-1), JPG);   // this picture is broken
+  await a.go('PUT', `/journal/${days(-9)}`, { text: 'Too early' });
+  const get = (who: string, q: string) => k.app.inject({ method: 'GET', url: `/journal/print?${q}`, headers: { authorization: `Bearer ${who}` } }), span = `from=${days(-1)}&to=${today}`;
+  assert.deepEqual(await a.go('GET', `/journal/print/count?${span}`), { days: 2, pictures: 2, lettersMissing: false });
+  const count = (r: { rawPayload: Buffer }) => r.rawPayload.toString('latin1').match(/\/Type \/Page\b/g)?.length ?? 0;
+  for (const template of ['green', 'blue', 'pink']) { const r = await get(a.token, `${span}&template=${template}`); assert.equal(r.statusCode, 200); assert.equal(r.headers['content-type'], 'application/pdf'); assert.match(String(r.headers['cache-control']), /no-store/); assert.ok(r.rawPayload.subarray(0, 5).equals(Buffer.from('%PDF-')) && r.rawPayload.toString('latin1').trimEnd().endsWith('%%EOF')); assert.ok(count(r) > 2, 'a long day runs on to more pages'); }
+  assert.equal(count(await get(a.token, `from=${today}&to=${today}&template=pink`)), 1);
+  assert.ok((await get(a.token, `from=${today}&to=${today}&template=green&pictures=no`)).rawPayload.length < (await get(a.token, `from=${today}&to=${today}&template=green`)).rawPayload.length - 100_000);
+  assert.equal((await get(b.token, `${span}&template=green`)).statusCode, 404); assert.equal((await b.go('GET', `/journal/print/count?${span}`)).days, 0);
+  assert.equal((await get(a.token, `from=${today}&to=${days(-1)}&template=green`)).statusCode, 400); assert.equal((await get(a.token, `${span}&template=red`)).statusCode, 400); assert.equal((await get(a.token, `from=2024-01-01&to=${today}&template=green`)).statusCode, 400);
+  await a.go('PUT', `/journal/${days(-2)}`, { text: 'தமிழ்' }); assert.equal((await a.go('GET', `/journal/print/count?from=${days(-2)}&to=${today}`)).lettersMissing, true);
+});

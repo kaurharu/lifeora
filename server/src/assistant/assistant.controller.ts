@@ -121,12 +121,12 @@ export class AssistantController {
   private async talk(me: Me, q: { id: string; text: string }, { p, ask, memories, before }: { p: Person; ask: Ask; memories: string[]; before: Row[] }, send: (x: object) => void, signal: AbortSignal) {
     const now = DateTime.now().setZone(p.timeZone), tools = toolsFor(ask), use: Use = { input: 0, cached: 0, output: 0 };
     // Decided here, not by the AI. A message too short to tell keeps the language of the chat so far.
-    const answerIn = NAMES[[q.text, ...before.map((x) => x.ask as string).reverse()].map(languageOf).find(Boolean) ?? p.chatLanguage] ?? 'English';
+    const spoken = [q.text, ...before.map((x) => x.ask as string).reverse()].map(languageOf).find(Boolean) ?? p.chatLanguage, answerIn = NAMES[spoken] ?? 'English';
     const facts = { now: now.toFormat("cccc yyyy-MM-dd HH:mm"), nextDays: Array.from({ length: 8 }, (_, i) => now.plus({ days: i }).toFormat('cccc yyyy-MM-dd')).join(', '), timeZone: p.timeZone, currency: p.currency, yourName: p.assistant.name ?? 'Lifeora', person: (p.name ?? '').split(' ')[0], ...(p.interests?.length && { likes: p.interests }), style: p.style, answerIn, homes: ask.homes.map((h) => h.name), ...(memories.length && { theyAskedYouToRemember: memories }) };
     // Earlier messages go back as words only. Items are read again each time, so a removed permission counts at once.
     const said: Said[] = [...before.flatMap((x): Said[] => [{ who: 'person', text: x.ask }, { who: 'ai', text: `${plain(x.answer)}${x.offered ? ` (I showed a suggestion: ${x.offered})` : ''}` }]), { who: 'person', text: `<facts>${JSON.stringify(facts)}</facts>\n\n${q.text}` }];
     const known = () => `${q.text} ${before.map((x) => x.ask).join(' ')} ${memories.join(' ')} ${ask.seen.join(' ')}`;
-    let answer = '';
+    let answer = '', first = '';                                   // first: an answer in the wrong language, which is asked for once more
     try {
       for (let round = 0; ; round++) {
         let text = '', held = false;
@@ -138,12 +138,17 @@ export class AssistantController {
           const results = []; for (const call of r.calls) { const got = await runTool(ask, tools, call.name, call.input), d = got.data; results.push({ call, ...got, data: typeof d === 'string' ? `${d} (Answer in ${answerIn}.)` : d && typeof d === 'object' && !Array.isArray(d) ? { ...d, answerIn } : d }); }
           said.push({ who: 'ai', text: r.text, raw: r.raw }, { who: 'tools', results }); continue;
         }
-        answer = r.text.trim(); if (!answer && !ask.actions.length) throw new BrainError('down', `empty answer (${r.stop})`);
+        const got = r.text.trim(), was = languageOf(plain(got));
+        if (first) { answer = was === spoken ? got : first; break; }
+        if (got && was && was !== spoken && NAMES[spoken] && round < 7 && !/hindi|english|hinglish|translat|हिंदी|हिन्दी|अंग्रेज|इंग्लिश/i.test(q.text)) {
+          first = got; tools.length = 0; send({ clear: true }); said.push({ who: 'ai', text: got }, { who: 'person', text: `Write that same answer again in ${answerIn}. Change nothing else, and keep every mark in double brackets.` }); continue;
+        }
+        answer = got; if (!answer && !ask.actions.length) throw new BrainError('down', `empty answer (${r.stop})`);
         break;
       }
     } finally { await this.paid(me.id, use); }
     // A last fixed check: an amount of medicine that the person did not write themselves is never shown.
-    if (newDose(answer, known())) answer = p.language === 'hi' ? 'दवा की मात्रा मैं नहीं बता सकता। कृपया अपने डॉक्टर या फ़ार्मासिस्ट से पूछें।' : 'I can’t give an amount of medicine. Please ask your doctor or pharmacist.';
+    if (newDose(answer, known())) answer = p.language === 'hi' ? 'दवा की मात्रा हम नहीं बता सकते। कृपया अपने डॉक्टर या फ़ार्मासिस्ट से पूछें।' : 'I can’t give an amount of medicine. Please ask your doctor or pharmacist.';
     const links = linksIn(ask, answer), turn = { ask: q.text, answer: plain(answer), links, ...(ask.actions.length && { offered: ask.actions.flatMap((a) => a.items.map((i) => i.title)).join(', ').slice(0, 400) }) };
     await this.db.as(me.id, async (t) => { await t.insert('assistant_turn', { id: q.id, personId: me.id, sealed: seal(turn, me.id) }, 'on conflict (id) do nothing'); await this.offer(t, me.id, ask.actions, q.id); });
     send({ turn: { id: q.id, ...turn, actions: ask.actions.map(({ steps, ...a }) => ({ ...a, state: 'waiting' })) } });

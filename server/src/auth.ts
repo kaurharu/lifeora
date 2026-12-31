@@ -6,13 +6,6 @@ import { Db } from './db.js';
 
 export interface CodeSender { send(to: string, code: string): Promise<void> }
 export const CODE_SENDER = 'CODE_SENDER';
-/** Prints codes for local work. A real SMS and email sender replaces this before launch. */
-export const consoleSender: CodeSender = {
-  async send(to, code) {
-    if (config.production) throw new Error('No SMS or email provider is set up');
-    console.log(`Sign-in code for ${to}: ${code}`);
-  },
-};
 
 const secret = new TextEncoder().encode(config.authSecret);
 const jwks = config.authMode === 'supabase' ? createRemoteJWKSet(new URL('/auth/v1/.well-known/jwks.json', config.supabaseUrl)) : null;

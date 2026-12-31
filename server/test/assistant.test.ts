@@ -76,7 +76,7 @@ test('moves, finishes and removes only the person’s own items', async () => {
 });
 test('health and money need their own yes; journals, group chats and medicines have no way in', async () => {
   const p = await k.person('Health'); await agree(p); await agree(p, 'health');
-  await p.go('PUT', `/daily/steps/${day()}`, { count: 4321, source: 'mine' }); await p.go('PUT', `/records/medicine/${uid()}`, { day: day(), data: { name: 'Zyxomed', times: ['09:00'] } }); await p.go('PUT', `/records/symptom/${uid()}`, { day: day(), data: { text: 'odd elbow' } });
+  await p.go('PUT', `/daily/steps/${day()}`, { count: 4321, source: 'phone' }); await p.go('PUT', `/records/medicine/${uid()}`, { day: day(), data: { name: 'Zyxomed', times: ['09:00'] } }); await p.go('PUT', `/records/symptom/${uid()}`, { day: day(), data: { text: 'odd elbow' } });
   await p.go('PUT', `/expenses/${uid()}`, { amount: 50000, currency: 'INR', category: 'food', spentOn: day() });
   await ask(p, 'how is my health', { say: 'Not allowed.' }); assert.ok(!heard[0]!.tools.some((x) => ['read_health', 'read_money', 'suggest_workout', 'suggest_memory'].includes(x)));
   await ask(p, 'x', { call: [['read_health', {}]] }, (s) => { assert.ok(results(s)[0].failed); return { say: 'No.' }; });
@@ -210,6 +210,7 @@ test('the answer language comes from the message, and marks become screen names'
   const p = await k.person('Lang'); await agree(p); const facts = () => String((heard[0]!.said.at(-1) as any)?.text ?? (heard[0]!.said.findLast((x) => x.who === 'person') as any).text);
   const t = await ask(p, 'meri diary mein kya likha hai?', { say: 'Diary mujhe dikhai nahi deti. Aap use [[open:journal]] par dekh sakte hain.' }); assert.match(facts(), /"answerIn":"Hinglish/); assert.equal(t.answer, 'Diary mujhe dikhai nahi deti. Aap use “Journal” par dekh sakte hain.'); assert.equal(t.links[0].to, '/journal');
   await ask(p, 'ok', { say: 'Theek hai.' }); assert.match(facts(), /"answerIn":"Hinglish/, 'a short message keeps the language'); await ask(p, 'कल क्या करना है?', { say: 'कुछ नहीं।' }); assert.match(facts(), /"answerIn":"Hindi/);
+  const g = await ask(p, 'paracetamol kitni loon?', { say: 'Main dose nahi bata sakta. Doctor se poochhein.' }); assert.equal(g.answer, 'Hum dose nahi bata sakte. Doctor se poochhein.');
   await ask(p, 'What do I have tomorrow?', { call: [['read_plan', { from: day(), to: day(1) }]] }, (s) => { assert.equal(results(s)[0].data.answerIn, 'English'); return { say: 'Nothing.' }; });
   formed = { ideas: [{ title: 'Working with Children Check', why: 'x', firstStep: 'y' }, { title: 'Certificate III in Early Childhood', why: 'x', firstStep: 'y' }] }; const r = await p.go('POST', '/library/ideas', { kind: 'certificate', minutes: 60, free: false }); assert.equal(r.ideas.length, 1);
 });
@@ -242,4 +243,12 @@ test('OpenAI gets its own notes back, stores nothing, and working notes are not 
   assert.deepEqual((await o.form({ system: 'S', text: 't', shape: z.strictObject({ shop: z.string() }) })).value, { shop: 'X' });
   const why = async () => { try { await (o as any).turn({ system: 'S', said, tools: [], onText: () => {} }); } catch (e: any) { return e.why; } };
   fail = 'rate_limit_exceeded'; assert.equal(await why(), 'limit'); fail = 'credit_balance_exhausted'; assert.equal(await why(), 'key'); s.close();
+});
+
+test('a Hindi word finds an English title, and an answer in the wrong letters is asked for again', async () => {
+  const p = await k.person('Find'); await agree(p); await task(p, 'Car service', 3000);
+  await ask(p, 'गाड़ी की सर्विस कब है?', { call: [['find_items', { word: 'गाड़ी' }]] }, (s) => { const d = results(s)[0].data; assert.equal(d.items.length, 0); assert.match(JSON.stringify(d.whatIsComingUp), /Car service/); return { say: 'गाड़ी की सर्विस परसों है।' }; });
+  const t = await ask(p, 'मैं बहुत अकेला महसूस करता हूँ', { say: 'Aapko bahut akela mehsoos ho raha hai.' }, { say: 'आपको बहुत अकेला महसूस हो रहा है।' }); assert.equal(t.answer, 'आपको बहुत अकेला महसूस हो रहा है।');
+  assert.equal((await ask(p, 'मुझे कुछ बताइए ज़रा', { say: 'Aap kaise hain aaj?' }, { say: 'Aap theek hain kya?' })).answer, 'Aap kaise hain aaj?', 'it asks only once');
+  assert.equal((await ask(p, 'Please say good morning in Hindi for me', { say: 'आपका दिन शुभ हो।' })).answer, 'आपका दिन शुभ हो।', 'another language is fine when asked for');
 });

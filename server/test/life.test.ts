@@ -109,7 +109,10 @@ test('children: only chosen caregivers see and add; removing them ends it', asyn
 test('steps, sleep and screen time: one value a day, typed values win, and a friendly nudge once', async () => {
   const a = await k.person('Phone'); await agree(a, 'health');
   await a.go('PUT', `/daily/steps/${today}`, { count: 3000, source: 'phone' }); await a.go('PUT', `/daily/steps/${today}`, { count: 3500, source: 'phone' });
-  await a.go('PUT', `/daily/steps/${today}`, { count: 7000, source: 'mine' }); assert.equal((await a.go('PUT', `/daily/steps/${today}`, { count: 10, source: 'phone' })).kept, true);
+  // Steps cannot be typed. A number typed before this rule stays as it is.
+  await a.go('PUT', `/daily/steps/${today}`, { count: 7000, source: 'mine' }, 400); await a.go('PUT', `/records/steps/${crypto.randomUUID()}`, { day: today, data: { count: 7000, source: 'mine' } }, 400);
+  { const { seal } = await import('../src/seal.js'); await k.raw.query("update record set sealed = $2 where owner_id = $1 and kind = 'steps' and day = $3", [a.id, seal({ count: 7000, source: 'mine' }, a.id), today]); }
+  assert.equal((await a.go('PUT', `/daily/steps/${today}`, { count: 10, source: 'phone' })).kept, true); assert.equal((await a.go('GET', `/records?kinds=steps&from=${today}&to=${today}`))[0].data.count, 7000);
   const r = await a.go('GET', '/records?kinds=steps'); assert.deepEqual([r.length, r[0].data.count], [1, 7000]);
   const nudges = async () => (await k.raw.query("select body from alert where person_id = $1 and body = 'screen_over'", [a.id])).rows.length;
   await a.go('PUT', `/daily/screenTime/${today}`, { minutes: 170, source: 'phone' }); assert.equal(await nudges(), 0);

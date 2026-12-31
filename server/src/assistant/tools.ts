@@ -70,10 +70,15 @@ export const TOOLS: Tool[] = [
       const jobs = await t.all('select j.*, c.title, c.room from chore_job j join chore c on c.id = j.chore_id where (j.assignee_id = $1 or j.owner_id = $1) and j.due_at >= $2 and j.due_at < $3 and c.deleted_at is null order by j.due_at limit 60', a.me.id, from.toJSDate(), to.toJSDate());
       return { plan: cut(items.map((x) => taskLine(a, x, true)), 80), chores: jobs.map((j) => jobLine(a, j)), overdue: late.map((x) => taskLine(a, x)), withoutDate: loose.map((x) => taskLine(a, x, true)) };
     }) },
-  { name: 'find_items', about: 'Looks for tasks, events and reminders by a word in the title or place, past or future. Use it when the person names something but not its date. Try the English and the Hindi word if the first finds nothing.',
+  { name: 'find_items', about: 'Looks for tasks, events and reminders by a word in the title or place, past or future. Use it when the person names something but not its date. One word is best. If nothing has that word, you get what is coming up instead: look there for the same thing in another language or in other words, such as \"गाड़ी\" for \"car\".',
     input: z.strictObject({ word: words(60) }),
     run: (a, i) => a.db.as(a.me.id, async (t) => {
       const rows = await t.all("select t.*, h.name as household_name, exists (select 1 from task_done d where d.task_id = t.id and t.repeat is null) as done from task t left join household h on h.id = t.household_id where t.deleted_at is null and strpos(lower(t.title || ' ' || t.place), lower($1)) > 0 order by abs(extract(epoch from coalesce(t.starts_at, now()) - now())) limit 15", i.word);
+      if (!rows.length) {
+        // The word may be in another language, or not the one in the title. The AI reads what there is and matches the meaning.
+        const soon = await planItems(t, new Date(), new Date(Date.now() + 40 * 864e5)), one = [...new Map(soon.map((r) => [r.id, r])).values()], loose = await t.all("select t.* from task t where t.deleted_at is null and t.starts_at is null and not exists (select 1 from task_done d where d.task_id = t.id) order by t.created_at limit 25");
+        return { items: [], noTitleHasThatWord: true, whatIsComingUp: one.slice(0, 60).map((r) => taskLine(a, r, true)), withoutDate: loose.map((r) => taskLine(a, r, true)), note: 'If one of these is what they mean, in any language, answer with it. Otherwise say you could not find it. Do not ask them to search with another word.' };
+      }
       const next = rows.some((r) => r.repeat) ? await planItems(t, new Date(), new Date(Date.now() + 40 * 864e5)) : [];
       return { items: rows.map((r) => taskLine(a, r.repeat ? next.find((n) => n.id === r.id) ?? r : r, true)) };
     }) },

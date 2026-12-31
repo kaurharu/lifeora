@@ -25,7 +25,8 @@ export class PeopleController {
   @Post('auth/code') @Public()
   async code(@Body() body: unknown) {
     if (config.authMode !== 'codes') throw new Fail('not_found');
-    if (!(await this.auth.sendCode(parse(CodeRequest, body).to))) throw new Fail('too_many');
+    const { to } = parse(CodeRequest, body); if (config.production && !to.includes('@')) throw new Fail('email_only');   // no text messages yet
+    if (!(await this.auth.sendCode(to))) throw new Fail('too_many');
     return { sent: true };
   }
   @Post('auth/verify') @Public()
